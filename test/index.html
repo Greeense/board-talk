@@ -222,7 +222,51 @@ input{font:inherit;user-select:text;-webkit-user-select:text}
 .rrow .rv{margin-left:auto;white-space:nowrap}
 .rrow .gold{color:#C99700}
 .many .rrow{font-size:36px}
-@media (prefers-reduced-motion:reduce){.cam,.pw,.ring,.flip,.cube{transition-duration:.01s!important}}
+.rl .btns{width:100%}
+.rl .btns .btn{flex:1;width:auto;padding:0 20px}
+
+/* 홈 화면 */
+.home-l{position:absolute;left:110px;top:180px;width:840px;display:flex;flex-direction:column;align-items:flex-start;gap:30px}
+.home-l .chip{font-size:36px;padding:12px 32px}
+.htitle{font-size:128px;font-weight:800;line-height:1.05;white-space:nowrap}
+.hintro{font-size:46px;line-height:1.45;color:var(--mut);font-weight:700;word-break:keep-all}
+.hboard{position:absolute;left:980px;top:110px;width:560px;height:366px;transform:scale(1.5);transform-origin:0 0}
+.hboard .persp{width:560px;height:366px}
+.hboard .cell{padding-top:24px}
+@keyframes hh{0%,34%,100%{transform:translateY(0)}14%{transform:translateY(-50px)}}
+.hboard .hop{animation:hh 2.4s ease-out infinite}
+.hbtns{position:absolute;left:100px;top:770px;width:1720px;display:flex;gap:40px}
+.hb{height:184px;border-radius:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:60px;font-weight:800;line-height:1.1}
+.hb:active{transform:translateY(8px)}
+.hb small{font-size:30px;font-weight:700;color:#5B6475}
+.hb.red{flex:1.6;background:#D9411E;color:#fff;box-shadow:0 12px 0 #9E2C12;flex-direction:row;gap:28px;font-size:76px}
+.hb.red svg{width:88px;height:88px}
+.hb.white{flex:1;background:#fff;color:#1F2430;border:4px solid #C9D0DC;box-shadow:0 12px 0 #C9D0DC}
+.hb:active.red{box-shadow:0 4px 0 #9E2C12}.hb:active.white{box-shadow:0 4px 0 #C9D0DC}
+.hb:disabled{opacity:.45;cursor:default}
+.hb:disabled:active{transform:none;box-shadow:0 12px 0 #C9D0DC}
+.hnote{position:absolute;left:0;right:0;top:1004px;text-align:center;font-size:30px;color:var(--mut);font-weight:700}
+
+/* 게임 방법 팝업 */
+.rules{width:1560px;align-items:stretch;text-align:left;gap:18px;padding:40px 64px 44px}
+.rules h2{font-size:66px;font-weight:800;text-align:center;line-height:1.1}
+.rsec{display:flex;gap:28px;align-items:flex-start}
+.rno{width:56px;height:56px;border-radius:50%;background:#D9411E;color:#fff;font-size:38px;display:flex;align-items:center;justify-content:center;flex:none}
+.rbody{flex:1;display:flex;flex-direction:column;gap:8px}
+.rbody h4{font-size:46px;font-weight:800;line-height:56px}
+.rbody p{font-size:36px;line-height:1.4;font-weight:700;color:#3A4254;word-break:keep-all}
+.flow{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.flow span{padding:8px 28px;border-radius:999px;background:#EEF1F6;font-size:36px;font-weight:700}
+.flow i{font-style:normal;font-size:36px;color:#8A93A6}
+.kinds{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.kind{display:flex;align-items:center;gap:22px;padding:10px 18px 18px;border-radius:24px;background:#F6F8FB;border:3px solid #E3E7EE}
+.kind .cell{position:static;width:132px;height:72px;font-size:28px;padding-top:0;flex:none;border-radius:18px}
+.kind .two{display:flex;gap:8px;flex:none}
+.kind .two .cell{width:62px;font-size:22px;border-radius:14px}
+.kind b{display:block;font-size:38px}
+.kind small{display:block;font-size:30px;color:#5B6475;font-weight:700}
+.rules .ok{align-self:center;width:520px}
+@media (prefers-reduced-motion:reduce){.cam,.pw,.ring,.flip,.cube{transition-duration:.01s!important}.hboard .hop{animation:none}}
 </style>
 </head>
 <body>
@@ -298,12 +342,65 @@ function ov(html, cls = '', keep = false) {
 }
 function closeOv() { stage.querySelectorAll('.ov').forEach((o) => o.remove()); clearInterval(G.timer); }
 
+// ---- 홈 화면 (게임을 켜면 처음 나오는 화면) ----
+function homeBoardHTML() {
+  // 들판 길 보드 조각: 출발·미션·앞으로·벌칙·골인 칸 몇 개
+  const T = ['start', 'mission', 'forward', 'mission', 'penalty', 'mission', 'penalty', 'mission', 'goal'];
+  const LB = ['출발', '미션', '앞으로 3', '미션', '벌칙', '미션', '벌칙', '미션', '골인'];
+  const P = [[0, 0], [1, 0], [2, 0], [3, 0], [3, 1], [3, 2], [2, 2], [1, 2], [0, 2]];
+  const cx = (c) => X0 + c * SX, cy = (l) => Y0 + l * SY;
+  const road = (x, y, w, hh) => `<div class="road" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px"></div>`;
+  let h = '<div class="floor" style="width:480px;height:286px">';
+  h += road(X0 - 10, Y0 - 10, 3 * SX + CW + 20, CH + 20) + road(cx(3) - 10, Y0 - 10, CW + 20, 2 * SY + CH + 20) + road(X0 - 10, cy(2) - 10, 3 * SX + CW + 20, CH + 20);
+  h += T.map((t, i) => `<div class="cell t-${t}" style="left:${cx(P[i][0])}px;top:${cy(P[i][1])}px">${LB[i]}</div>`).join('');
+  h += '</div>';
+  // 말 4개 (지민 빨강, 현우 파랑, 서연 초록, 도윤 갈색). 차례로 폴짝 뛰어요
+  const who = [['지', 0, 3], ['현', 1, 2], ['서', 2, 1], ['도', 3, 0]];
+  h += who.map(([t, ci, cell], k) => {
+    const p = { color: COLORS[ci][0], base: COLORS[ci][1], ini: t };
+    const x = RIM + cx(P[cell][0]) + CW / 2, y = RIM + cy(P[cell][1]) + CH / 2 - 16; // 칸 글자가 보이게 조금 위에 세움
+    return `<div class="pw" style="left:${x}px;top:${y}px"><div class="sh"></div><div class="pn"><div class="hop" style="animation-delay:${k * 0.6}s">${pawnSVG(p)}</div></div></div>`;
+  }).join('');
+  return h;
+}
+function home() {
+  G.gid++; G.over = true; closeOv();
+  stage.innerHTML = `
+  <div class="home-l"><span class="chip c-blue">다 같이 보는 파티 보드게임</span><div class="htitle ol">수다 보드게임</div><div class="hintro">모여서 주사위를 굴리고,<br>도착한 칸의 주제로 1분씩 이야기해요.</div></div>
+  <div class="hboard" aria-hidden="true"><div class="persp"><div class="board" style="width:560px;height:366px">${homeBoardHTML()}</div></div></div>
+  <div class="hbtns">
+    <button class="hb red" id="newGame">${ICON.dice}새 게임</button>
+    <button class="hb white" id="cont" disabled>이어 하기<small>저장된 방이 없어요</small></button>
+    <button class="hb white" id="howBtn">게임 방법</button>
+  </div>
+  <div class="hnote">마우스나 터치로 진행해요 · 방은 이 기기에만 저장돼요</div>`;
+  $('#newGame').onclick = setup;
+  $('#howBtn').onclick = howTo;
+}
+function howTo() {
+  const cell = (t, txt) => `<span class="cell t-${t}">${txt}</span>`;
+  const kind = (sw, b, s) => `<div class="kind">${sw}<div><b>${b}</b><small>${s}</small></div></div>`;
+  const o = ov(`<div class="dlg rules"><button class="x" id="hx" aria-label="닫기">${ICON.x}</button>
+    <h2>게임 방법</h2>
+    <div class="rsec"><span class="rno">1</span><div class="rbody"><h4>한 차례</h4><div class="flow"><span>주사위 굴리기</span><i>→</i><span>말 이동</span><i>→</i><span>칸 효과</span><i>→</i><span>다음 사람</span></div></div></div>
+    <div class="rsec"><span class="rno">2</span><div class="rbody"><h4>칸 종류</h4><div class="kinds">
+      ${kind(cell('mission', '미션'), '미션 14칸', '미션카드를 뽑아 1분 이야기')}
+      ${kind(cell('forward', '앞으로'), '앞으로 4칸', '2~5칸 앞으로')}
+      ${kind(cell('penalty', '벌칙'), '벌칙 7칸', '벌칙카드 (뒤로 · 쉬기 · 행동)')}
+      ${kind('<span class="two">' + cell('start', '출발') + cell('goal', '골인') + '</span>', '출발 · 골', '출발에서 시작해 골까지 가요')}
+    </div></div></div>
+    <div class="rsec"><span class="rno">3</span><div class="rbody"><h4>끝과 순위</h4><p>골에 먼저 도착하면 1등이고 게임이 바로 끝나요.</p><p>나머지는 골까지 남은 칸이 적은 순서, 같은 칸이면 같은 등수예요.</p></div></div>
+    <button class="btn red ok" id="hok">알겠어요</button></div>`);
+  o.querySelector('#hx').onclick = closeOv;
+  o.querySelector('#hok').onclick = closeOv;
+}
+
 // ---- 준비 화면 (참가자, 순서 섞기, 보드 느낌) ----
 function setup() {
   G.gid++; G.over = true; closeOv();
   if (SET.order.length !== SET.n) SET.order = shuffle([...Array(SET.n).keys()]);
   stage.innerHTML = `
-  <div class="top"><div class="badge">${ICON.dice}</div><div><div class="ttl ol">수다 보드게임</div><div class="tsub">테스트 페이지 · 진행자 한 명이 마우스나 터치로 진행해요</div></div></div>
+  <div class="top"><div class="badge">${ICON.dice}</div><div><div class="ttl ol">수다 보드게임</div><div class="tsub">테스트 페이지 · 진행자 한 명이 마우스나 터치로 진행해요</div></div><div class="sp"></div><button class="btn white sm" id="homeBtn">홈으로</button></div>
   <div class="card su-l">
     <div class="row"><h3 class="ol">참가자</h3><div class="sp"></div>
       <div class="stepper"><button class="rb" id="minus" aria-label="한 명 빼기">−</button><b id="cnt"></b><button class="rb red" id="plus" aria-label="한 명 더하기">+</button></div></div>
@@ -322,6 +419,7 @@ function setup() {
   $('#plus').onclick = () => { if (SET.n < 8) { SET.n++; SET.order = shuffle([...Array(SET.n).keys()]); renderNames(); renderOrder(); } };
   $('#reshuf').onclick = () => { SET.order = shuffle([...Array(SET.n).keys()]); renderOrder(); };
   $('#start').onclick = startGame;
+  $('#homeBtn').onclick = home;
 }
 function renderNames() {
   $('#names').innerHTML = SET.names.slice(0, SET.n).map((nm, i) =>
@@ -673,21 +771,22 @@ function result() {
   const r = rankPlayers(), w = r[0].p;
   const row = (o) => `<div class="rrow"><span class="rk">${o.rank}</span>${avP(o.p)}<span>${esc(o.p.name)}</span><span class="rv">${o.left}칸 남음</span></div>`;
   stage.innerHTML = `
-  <div class="card rl"><div class="trophy">${ICON.trophy}</div>${avHTML(w.color, w.base, w.ini, ';width:150px;height:150px;font-size:72px;border-width:7px')}<div class="huge2 ol">${esc(w.name)}님이 1등!</div><span class="chip c-gold xl">1등 · 먼저 골인</span><div style="height:16px"></div><button class="btn red" id="again">한 판 더</button></div>
+  <div class="card rl"><div class="trophy">${ICON.trophy}</div>${avHTML(w.color, w.base, w.ini, ';width:150px;height:150px;font-size:72px;border-width:7px')}<div class="huge2 ol">${esc(w.name)}님이 1등!</div><span class="chip c-gold xl">1등 · 먼저 골인</span><div style="height:16px"></div><div class="btns"><button class="btn red" id="again">한 판 더</button><button class="btn white" id="homeR">홈으로</button></div></div>
   <div class="rr${r.length > 5 ? ' many1' : ''}">
     <div class="card"><h3 class="ol">순위 · ${SET.round}판째</h3>${r.slice(1).map(row).join('')}<div class="rsub">1등이 골인한 순간, 골까지 남은 칸이 적은 순서예요</div></div>
   </div>`;
   $('#again').onclick = () => { SET.order = shuffle([...Array(SET.n).keys()]); setup(); };
+  $('#homeR').onclick = home;
 }
 function askQuit() {
-  const o = ov(`<div class="dlg" style="width:1000px"><div class="big2">게임을 그만하고<br>준비 화면으로 갈까요?</div><div class="sub">이번 판 진행 상황은 사라져요</div><div class="btns"><button class="btn white" id="no" style="width:380px">계속하기</button><button class="btn red" id="yes" style="width:380px">그만하기</button></div></div>`, 'top2', true);
+  const o = ov(`<div class="dlg" style="width:1000px"><div class="big2">게임을 그만하고<br>홈으로 갈까요?</div><div class="sub">이번 판 진행 상황은 사라져요</div><div class="btns"><button class="btn white" id="no" style="width:380px">계속하기</button><button class="btn red" id="yes" style="width:380px">그만하기</button></div></div>`, 'top2', true);
   o.querySelector('#no').onclick = () => o.remove();
-  o.querySelector('#yes').onclick = () => { if (!G.over) SET.round = Math.max(0, SET.round - 1); setup(); };
+  o.querySelector('#yes').onclick = () => { if (!G.over) SET.round = Math.max(0, SET.round - 1); home(); };
 }
 
-fit(); applyStyle(); setup();
+fit(); applyStyle(); home();
 // 점검용: 주소 끝에 #debug 를 붙이면 상태를 들여다볼 수 있어요
-if (location.hash === '#debug') window.boardTalk = { G, SET, cur, arrive, missionPopup, penaltyPopup, goal, MISSIONS, PENALTIES };
+if (location.hash === '#debug') window.boardTalk = { G, SET, cur, arrive, missionPopup, penaltyPopup, goal, home, howTo, MISSIONS, PENALTIES };
 }
 </script>
 </body>
