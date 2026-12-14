@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>대기실</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Jua&amp;family=Noto+Sans+KR:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 44px 20px 24px; background: #EEF1F6; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1F2430; display: flex; flex-direction: column; gap: 20px">
+  <div style="display: flex; align-items: center; gap: 8px">
+    <a href="Lobby.dc.html" aria-label="로비로" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 12px">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1F2430" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+    </a>
+    <div style="display: flex; flex-direction: column">
+      <span style="font-family: 'Jua', sans-serif; font-size: 22px">토요일 밤 수다방</span>
+      <span style="font-size: 13px; color: #5B6475">참가 4명</span>
+    </div>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 12px">
+    <h1 style="margin: 0; font-family: 'Jua', sans-serif; font-weight: 400; font-size: 32px">순서가 정해졌어요!</h1>
+    <p style="margin: 0; font-size: 15px; color: #5B6475; line-height: 1.5">게임을 시작할 때마다 순서를 랜덤으로 섞어요.</p>
+  </div>
+  <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+    <li style="height: 68px; display: flex; align-items: center; gap: 14px; padding: 0 18px; background: #FFFFFF; border-radius: 16px">
+      <span style="width: 36px; font-family: 'Jua', sans-serif; font-size: 30px; color: #D9411E">1</span>
+      <span style="width: 40px; height: 40px; border-radius: 50%; background: #C62F35; color: #FFFFFF; font-weight: 700; display: flex; align-items: center; justify-content: center">지</span>
+      <span style="font-size: 18px; font-weight: 700">지민</span>
+    </li>
+    <li style="height: 68px; display: flex; align-items: center; gap: 14px; padding: 0 18px; background: #FFFFFF; border-radius: 16px">
+      <span style="width: 36px; font-family: 'Jua', sans-serif; font-size: 30px; color: #D9411E">2</span>
+      <span style="width: 40px; height: 40px; border-radius: 50%; background: #2F62D6; color: #FFFFFF; font-weight: 700; display: flex; align-items: center; justify-content: center">현</span>
+      <span style="font-size: 18px; font-weight: 700">현우</span>
+    </li>
+    <li style="height: 68px; display: flex; align-items: center; gap: 14px; padding: 0 18px; background: #FFFFFF; border-radius: 16px">
+      <span style="width: 36px; font-family: 'Jua', sans-serif; font-size: 30px; color: #D9411E">3</span>
+      <span style="width: 40px; height: 40px; border-radius: 50%; background: #1F7A45; color: #FFFFFF; font-weight: 700; display: flex; align-items: center; justify-content: center">서</span>
+      <span style="font-size: 18px; font-weight: 700">서연</span>
+    </li>
+    <li style="height: 68px; display: flex; align-items: center; gap: 14px; padding: 0 18px; background: #FFFFFF; border-radius: 16px">
+      <span style="width: 36px; font-family: 'Jua', sans-serif; font-size: 30px; color: #D9411E">4</span>
+      <span style="width: 40px; height: 40px; border-radius: 50%; background: #8A5A00; color: #FFFFFF; font-weight: 700; display: flex; align-items: center; justify-content: center">도</span>
+      <span style="font-size: 18px; font-weight: 700">도윤</span>
+    </li>
+  </ol>
+  <div style="margin-top: auto; display: flex; flex-direction: column; gap: 12px">
+    <button type="button" style="height: 52px; border-radius: 16px; border: 2px solid #1F2430; background: #FFFFFF; display: flex; align-items: center; justify-content: center; gap: 8px; font: inherit; font-size: 16px; font-weight: 700; color: #1F2430">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F2430" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"></path><path d="M4 20L21 3"></path><path d="M21 16v5h-5"></path><path d="M15 15l6 6"></path><path d="M4 4l5 5"></path></svg>
+      다시 섞기
+    </button>
+    <a href="PhoneGame.dc.html" style="height: 56px; border-radius: 16px; background: #D9411E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; text-decoration: none; box-shadow: 0 4px 0 #9E2C12">게임 시작</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

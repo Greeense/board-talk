@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임 화면 폰</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Jua&amp;family=Noto+Sans+KR:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; box-sizing: border-box; padding: 40px 16px 20px; background: #EEF1F6; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #1F2430; display: flex; flex-direction: column; gap: 12px">
+  <header style="display: flex; align-items: center; justify-content: space-between">
+    <h1 style="margin: 0; font-family: 'Jua', sans-serif; font-weight: 400; font-size: 22px">토요일 밤 수다방</h1>
+    <button type="button" style="height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #C9D0DC; background: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; color: #1F2430">나가기</button>
+  </header>
+  <ol aria-label="진행 순서" style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+    <sc-for list="{{order}}" as="p" hint-placeholder-count="4">
+      <li style="height: 68px; box-sizing: border-box; border-radius: 14px; border: 2px solid {{p.border}}; background: {{p.bg}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; transition: background 0.3s, border-color 0.3s">
+        <span style="width: 28px; height: 28px; border-radius: 50%; background: {{p.color}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{p.initial}}</span>
+        <span style="font-size: 12px; font-weight: 700; color: {{p.fg}}">{{p.label}}</span>
+      </li>
+    </sc-for>
+  </ol>
+  <main aria-label="보드판" style="flex: 1; min-height: 0; position: relative; border-radius: 18px; background: #DCE8F4; overflow: hidden; perspective: 1400px; perspective-origin: 50% 30%; display: flex; align-items: center; justify-content: center">
+    <div style="position: relative; width: 310px; height: 432px; flex: none; margin-top: -30px; border-radius: 22px; background: #8DC27F; box-shadow: 0 14px 0 #5E9152, 0 26px 26px rgba(22, 40, 30, 0.3); transform: rotateX(42deg); transform-style: preserve-3d">
+      <sc-for list="{{roads}}" as="rd" hint-placeholder-count="7">
+        <div style="position: absolute; left: {{rd.x}}px; top: {{rd.y}}px; width: {{rd.w}}px; height: {{rd.h}}px; border-radius: 14px; background: #EBDDB6"></div>
+      </sc-for>
+      <sc-for list="{{cells}}" as="c" hint-placeholder-count="27">
+        <div style="position: absolute; left: {{c.x}}px; top: {{c.y}}px; width: 42px; height: 52px; box-sizing: border-box; border-radius: 9px; background: {{c.bg}}; border: 2px solid {{c.bd}}; box-shadow: 0 5px 0 {{c.side}}; display: flex; align-items: center; justify-content: center">
+          <span style="position: absolute; left: 4px; top: 1px; font-size: 9px; font-weight: 700; color: {{c.numColor}}">{{c.num}}</span>
+          <span style="margin-top: 6px; font-family: 'Jua', sans-serif; font-size: 11px; color: {{c.fg}}; white-space: nowrap">{{c.label}}</span>
+        </div>
+      </sc-for>
+      <sc-for list="{{pieces}}" as="pc" hint-placeholder-count="4">
+        <div style="position: absolute; left: {{pc.x}}px; top: {{pc.y}}px; width: 0; height: 0; transform-style: preserve-3d; transition: left 0.34s linear, top 0.34s linear">
+          <span style="position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; border-radius: 50%; background: {{pc.ground}}; box-shadow: {{pc.ring}}; transform: scale({{pc.shadowScale}}); transition: transform 0.17s"></span>
+          <div style="position: absolute; left: 0; top: 0; transform-style: preserve-3d; transform: translateZ({{pc.hz}}px); transition: transform 0.17s {{pc.ease}}">
+            <sc-for list="{{pc.slices}}" as="s" hint-placeholder-count="20">
+              <span style="position: absolute; left: {{s.lx}}px; top: {{s.ly}}px; width: {{s.d}}px; height: {{s.d}}px; border-radius: 50%; background: {{s.bg}}; box-shadow: inset 0 0 0 1px {{s.edge}}; transform: translateZ({{s.z}}px)"></span>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="position: absolute; left: 0; right: 0; bottom: 16px; display: flex; justify-content: center; opacity: {{btnOpacity}}; pointer-events: {{btnPointer}}; transition: opacity 0.3s">
+      <button type="button" onClick="{{openDice}}" style="height: 60px; padding: 0 24px 0 18px; border-radius: 18px; border: none; background: #D9411E; color: #FFFFFF; font: inherit; display: flex; align-items: center; gap: 10px; box-shadow: 0 5px 0 #9E2C12; cursor: pointer">
+        <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="#FFFFFF" stroke-width="2"></rect><circle cx="8" cy="8" r="1.6" fill="#FFFFFF"></circle><circle cx="16" cy="8" r="1.6" fill="#FFFFFF"></circle><circle cx="12" cy="12" r="1.6" fill="#FFFFFF"></circle><circle cx="8" cy="16" r="1.6" fill="#FFFFFF"></circle><circle cx="16" cy="16" r="1.6" fill="#FFFFFF"></circle></svg>
+        <span style="display: flex; flex-direction: column; align-items: flex-start; line-height: 1.25">
+          <span style="font-size: 12px; font-weight: 500">{{turnName}}님 차례</span>
+          <span style="font-size: 18px; font-weight: 700">주사위 굴리기</span>
+        </span>
+      </button>
+    </div>
+  </main>
+  <div style="position: absolute; inset: 0; background: rgba(15, 19, 28, {{ovDim}}); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 24px; box-sizing: border-box; text-align: center; opacity: {{ovOpacity}}; pointer-events: {{ovPointer}}; transition: opacity 0.4s, background 0.4s">
+    <sc-if value="{{showDice}}" hint-placeholder-val="{{true}}">
+      <span style="padding: 5px 12px; border-radius: 999px; background: {{turnColor}}; color: #FFFFFF; font-size: 13px; font-weight: 700">{{turnNum}}번 차례</span>
+      <h2 style="margin: 4px 0 0; font-family: 'Jua', sans-serif; font-weight: 400; font-size: 34px; color: #FFFFFF">{{turnName}}님 차례예요</h2>
+      <button type="button" aria-label="주사위 굴리기" onClick="{{roll}}" style="width: 200px; height: 200px; border: none; background: none; padding: 0; cursor: pointer; perspective: 800px; display: flex; align-items: center; justify-content: center">
+        <div style="width: 116px; height: 116px; transform-style: preserve-3d; transform: rotateX(-20deg) rotateY(28deg)">
+          <div style="position: relative; width: 116px; height: 116px; transform-style: preserve-3d; transform: rotateX({{rx}}deg) rotateY({{ry}}deg); transition: transform 1.6s cubic-bezier(0.15, 0.7, 0.2, 1)">
+            <sc-for list="{{faces}}" as="f" hint-placeholder-count="6">
+              <div style="position: absolute; inset: 0; box-sizing: border-box; border-radius: 20px; background: #FFFFFF; border: 3px solid #D5DAE3; padding: 18px; transform: {{f.tf}}; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); place-items: center">
+                <sc-for list="{{f.pips}}" as="d" hint-placeholder-count="9">
+                  <span style="width: 18px; height: 18px; border-radius: 50%; background: {{f.pip}}; opacity: {{d.o}}"></span>
+                </sc-for>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </button>
+      <p style="margin: 0; min-height: 48px; font-family: 'Jua', sans-serif; font-size: {{hintSize}}px; color: #FFFFFF">{{hint}}</p>
+    </sc-if>
+    <sc-if value="{{showMission}}" hint-placeholder-val="{{false}}">
+      <div role="dialog" aria-label="미션" style="width: 342px; background: #FFFFFF; border-radius: 24px; padding: 26px 22px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 12px">
+        <span style="padding: 5px 12px; border-radius: 999px; background: #DCE8FF; color: #1D3F99; font-size: 13px; font-weight: 700">{{missionChip}}</span>
+        <p style="margin: 0; font-size: 14px; color: #5B6475">{{turnName}}님이 1분 동안 이야기해요</p>
+        <h2 style="margin: 0; font-family: 'Jua', sans-serif; font-weight: 400; font-size: 28px; line-height: 1.3; color: #1F2430">{{topic}}</h2>
+        <div style="position: relative; width: 150px; height: 150px">
+          <svg width="150" height="150" viewBox="0 0 200 200" role="img" aria-label="남은 시간">
+            <circle cx="100" cy="100" r="88" fill="none" stroke="#E3E7EE" stroke-width="14"></circle>
+            <circle cx="100" cy="100" r="88" fill="none" stroke="#3B6FE0" stroke-width="14" stroke-linecap="round" stroke-dasharray="552.9" stroke-dashoffset="{{ringOffset}}" transform="rotate(-90 100 100)" style="transition: stroke-dashoffset 1s linear"></circle>
+          </svg>
+          <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center">
+            <span style="font-family: 'Jua', sans-serif; font-size: 50px; line-height: 1; color: #1F2430">{{left}}</span>
+            <span style="font-size: 13px; color: #5B6475; margin-top: 2px">초 남음</span>
+          </div>
+        </div>
+        <p style="margin: 0; font-size: 13px; color: #5B6475; line-height: 1.5">0초가 되면 저절로 닫히고<br>다음 사람 차례로 넘어가요.</p>
+      </div>
+    </sc-if>
+    <sc-if value="{{showEffect}}" hint-placeholder-val="{{false}}">
+      <div role="status" style="width: 320px; background: #FFFFFF; border-radius: 24px; padding: 26px 20px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 10px; box-shadow: 0 20px 60px rgba(20, 24, 33, 0.25)">
+        <span style="padding: 5px 12px; border-radius: 999px; background: {{effChipBg}}; color: {{effChipFg}}; font-size: 13px; font-weight: 700">{{effChip}}</span>
+        <h2 style="margin: 0; font-family: 'Jua', sans-serif; font-weight: 400; font-size: 38px; line-height: 1.2; color: #1F2430">{{effTitle}}</h2>
+        <p style="margin: 0; font-size: 15px; font-weight: 500; color: #1F2430">{{effSub}}</p>
+      </div>
+    </sc-if>
+    <sc-if value="{{showWin}}" hint-placeholder-val="{{false}}">
+      <h2 style="margin: 0; font-family: 'Jua', sans-serif; font-weight: 400; font-size: 42px; color: #FFFFFF">{{winName}}님 골인!</h2>
+      <span style="padding: 8px 18px; border-radius: 999px; background: #FFC93C; color: #1F2430; font-size: 18px; font-weight: 700">+100포인트</span>
+      <button type="button" onClick="{{reset}}" style="margin-top: 24px; height: 56px; padding: 0 28px; border-radius: 16px; border: none; background: #D9411E; color: #FFFFFF; font: inherit; font-size: 17px; font-weight: 700; box-shadow: 0 4px 0 #9E2C12; cursor: pointer">처음부터 다시</button>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"missionSeconds":{"editor":"int","min":5,"max":120,"default":60},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {pos: [8, 6, 14, 2], rest: [0, 0, 2, 0], turn: 1, phase: 'turn', value: 5, spins: 0, hop: -1, topic: '', left: 60, cell: 0, used: [], eff: null, winner: -1};
+    this.timers = [];
+  }
+  componentWillUnmount() {
+    this.clear();
+  }
+  clear() {
+    this.timers.forEach((t) => clearTimeout(t));
+    this.timers = [];
+  }
+  later(fn, ms) {
+    this.timers.push(setTimeout(fn, ms));
+  }
+  secs() {
+    return Math.max(5, this.props.missionSeconds ?? 60);
+  }
+  types() {
+    return ['start','mission','mission','forward','mission','back','mission','rest','mission','forward','mission','back','mission','mission','rest','forward','mission','back','mission','mission','rest','mission','forward','back','mission','mission','goal'];
+  }
+  values() {
+    return {3: 3, 5: 2, 7: 1, 9: 2, 11: 3, 14: 2, 15: 4, 17: 2, 20: 3, 22: 5, 23: 4};
+  }
+  topics() {
+    return ['요즘 가장 빠져 있는 것', '어린 시절 가장 기억나는 장소', '복권 1등이 되면 제일 먼저 할 일', '최근에 가장 크게 웃었던 일', '10년 전의 나에게 해 주고 싶은 말', '무인도에 딱 3가지만 가져간다면', '나만의 스트레스 푸는 방법', '다시 태어나면 해 보고 싶은 직업', '인생 음식과 그 이유', '이 자리에 있는 사람과의 첫 만남', '올해 가장 잘한 일', '가장 기억에 남는 여행', '최근에 산 물건 중 최고', '내가 생각하는 완벽한 하루', '어릴 때 꿈', '요즘 자주 듣는 노래', '받았던 선물 중 최고', '올해 안에 꼭 해 보고 싶은 것'];
+  }
+  players() {
+    return [
+      {num: 1, name: '지민', initial: '지', color: '#C62F35', base: '#8E1F24', light: '#E46A6F'},
+      {num: 2, name: '현우', initial: '현', color: '#2F62D6', base: '#1E4296', light: '#6690F0'},
+      {num: 3, name: '서연', initial: '서', color: '#1F7A45', base: '#13512D', light: '#4CAF76'},
+      {num: 4, name: '도윤', initial: '도', color: '#8A5A00', base: '#5C3C00', light: '#C08A22'}
+    ];
+  }
+  openDice() {
+    if (this.state.phase === 'turn') this.setState({phase: 'ready'});
+  }
+  roll() {
+    if (this.state.phase !== 'ready') return;
+    const who = this.state.turn;
+    const value = 1 + Math.floor(Math.random() * 6);
+    this.setState({phase: 'rolling', value, spins: this.state.spins + 1});
+    this.later(() => this.setState({phase: 'result'}), 1700);
+    this.later(() => {
+      this.setState({phase: 'moving'});
+      this.walk(who, value, 1, () => this.arrive(who));
+    }, 3000);
+  }
+  walk(who, steps, dir, done) {
+    const last = this.types().length - 1;
+    const p = this.state.pos[who];
+    if (steps === 0 || (dir > 0 && p >= last) || (dir < 0 && p <= 0)) {
+      this.later(done, 350);
+      return;
+    }
+    const pos = this.state.pos.slice();
+    pos[who] = p + dir;
+    this.setState({pos, hop: who});
+    this.later(() => this.setState({hop: -1}), 170);
+    this.later(() => this.walk(who, steps - 1, dir, done), 400);
+  }
+  arrive(who) {
+    const types = this.types();
+    const last = types.length - 1;
+    const p = this.state.pos[who];
+    const t = types[p];
+    const v = this.values()[p];
+    const name = this.players()[who].name;
+    if (t === 'goal') {
+      this.setState({phase: 'won', winner: who});
+      return;
+    }
+    if (t === 'mission') {
+      this.startMission(who, p);
+      return;
+    }
+    if (t === 'forward' || t === 'back') {
+      const dir = t === 'forward' ? 1 : -1;
+      const target = Math.max(0, Math.min(last, p + dir * v));
+      this.setState({phase: 'effect', eff: {kind: t, title: t === 'forward' ? v + '칸 앞으로!' : v + '칸 뒤로!', sub: name + '님 ' + p + '번 칸 → ' + target + '번 칸'}});
+      this.later(() => {
+        this.setState({phase: 'moving'});
+        this.walk(who, v, dir, () => {
+          if (this.state.pos[who] >= last) this.setState({phase: 'won', winner: who});
+          else this.endTurn(who);
+        });
+      }, 1800);
+      return;
+    }
+    if (t === 'rest') {
+      const rest = this.state.rest.slice();
+      rest[who] = v;
+      this.setState({phase: 'effect', rest, eff: {kind: 'rest', title: v + '턴 쉬기', sub: name + '님은 다음 ' + v + '번 차례를 쉬어요'}});
+      this.later(() => this.endTurn(who), 2000);
+      return;
+    }
+    this.endTurn(who);
+  }
+  startMission(who, p) {
+    const all = this.topics();
+    let used = this.state.used;
+    let pool = all.filter((x) => used.indexOf(x) < 0);
+    if (pool.length === 0) {
+      used = [];
+      pool = all;
+    }
+    const topic = pool[Math.floor(Math.random() * pool.length)];
+    this.setState({phase: 'mission', topic, used: used.concat([topic]), left: this.secs(), cell: p});
+    const tick = () => {
+      const left = this.state.left - 1;
+      if (left <= 0) {
+        this.setState({left: 0});
+        this.later(() => this.endTurn(who), 700);
+        return;
+      }
+      this.setState({left});
+      this.later(tick, 1000);
+    };
+    this.later(tick, 1000);
+  }
+  endTurn(who) {
+    this.startTurn((who + 1) % 4);
+  }
+  startTurn(k) {
+    const r = this.state.rest[k];
+    if (r > 0) {
+      const rest = this.state.rest.slice();
+      rest[k] = r - 1;
+      const name = this.players()[k].name;
+      this.setState({turn: k, phase: 'effect', rest, eff: {kind: 'resting', title: name + '님은 쉬는 중', sub: r - 1 > 0 ? '앞으로 ' + (r - 1) + '번 더 쉬어요' : '다음 차례부터 다시 굴려요'}});
+      this.later(() => this.startTurn((k + 1) % 4), 1800);
+      return;
+    }
+    this.setState({turn: k, phase: 'turn'});
+  }
+  reset() {
+    this.clear();
+    this.setState({pos: [0, 0, 0, 0], rest: [0, 0, 0, 0], turn: 0, phase: 'turn', hop: -1, used: [], eff: null, winner: -1});
+  }
+  renderVals() {
+    const st = this.state;
+    const total = this.secs();
+    const types = this.types();
+    const values = this.values();
+    const players = this.players();
+    const turn = st.turn, phase = st.phase, pos = st.pos;
+    const look = {
+      start: {bg: '#1F2430', bd: '#3A4358', fg: '#FFFFFF', num: '#C9D0DC', side: '#0C0F16'},
+      goal: {bg: '#FFC93C', bd: '#C99700', fg: '#1F2430', num: '#5B4500', side: '#A67C00'},
+      mission: {bg: '#DCE8FF', bd: '#3B6FE0', fg: '#1D3F99', num: '#1D3F99', side: '#2A55B8'},
+      forward: {bg: '#DDF3E4', bd: '#2E9E5B', fg: '#17663A', num: '#17663A', side: '#217A45'},
+      back: {bg: '#FFE3D6', bd: '#E0662E', fg: '#9A3A10', num: '#9A3A10', side: '#B84E1C'},
+      rest: {bg: '#EEE3FA', bd: '#8A5CD0', fg: '#5B2E9E', num: '#5B2E9E', side: '#6A43A8'}
+    };
+    const label = (t, v) => t === 'start' ? '출발' : t === 'goal' ? '골인' : t === 'mission' ? '미션' : t === 'forward' ? '+' + v + '칸' : t === 'back' ? '-' + v + '칸' : '쉼' + v;
+    const X0 = 11, Y0 = 10, SX = 49, SY = 60, W = 42, H = 52;
+    const path = [];
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 6; c++) path.push({lv: 2 * r, col: r % 2 === 0 ? c : 5 - c});
+      if (r < 3) path.push({lv: 2 * r + 1, col: r % 2 === 0 ? 5 : 0});
+    }
+    const spot = (i) => ({x: X0 + path[i].col * SX, y: Y0 + path[i].lv * SY});
+    const roads = [];
+    for (let r = 0; r < 4; r++) {
+      roads.push({x: X0 - 5, y: Y0 + 2 * r * SY - 5, w: 5 * SX + W + 10, h: H + 10});
+      if (r < 3) roads.push({x: X0 + (r % 2 === 0 ? 5 : 0) * SX - 5, y: Y0 + 2 * r * SY - 5, w: W + 10, h: 2 * SY + H + 10});
+    }
+    const cells = types.map((t, i) => {
+      const s = spot(i), lk = look[t];
+      return {x: s.x, y: s.y, bg: lk.bg, bd: lk.bd, fg: lk.fg, numColor: lk.num, side: lk.side, num: i, label: label(t, values[i])};
+    });
+    const sc = 0.5;
+    const prof = (z) => z <= 4 ? 16 : z <= 8 ? 16 - (z - 4) * 1.25 : z <= 28 ? 11 - (z - 8) * 0.15 : z <= 32 ? 10 : z <= 35 ? 6.5 : Math.sqrt(Math.max(0, 110.25 - (z - 45) * (z - 45)));
+    const zs = [];
+    for (let z = 0; z <= 54; z += 3) zs.push(z);
+    const slicesFor = (pl) => {
+      const out = zs.map((z) => {
+        const r = Math.max(1.5, prof(z)) * sc;
+        const bg = z <= 4 || (z > 28 && z <= 32) ? pl.base : z >= 48 ? pl.light : pl.color;
+        return {z: z * sc, d: r * 2, lx: -r, ly: -r, bg, edge: pl.base};
+      });
+      out.push({z: 28, d: 3, lx: -3.5, ly: -3.5, bg: 'rgba(255, 255, 255, 0.8)', edge: 'transparent'});
+      return out;
+    };
+    const offs = [[0, 0], [-10, -8], [10, -8], [-10, 9], [10, 9]];
+    const pieces = players.map((pl, k) => {
+      const s = spot(pos[k]);
+      const mates = players.filter((q, j) => pos[j] === pos[k]).length;
+      const idx = players.slice(0, k).filter((q, j) => pos[j] === pos[k]).length;
+      const off = mates === 1 ? [0, 0] : offs[idx + 1] || [0, 0];
+      const cur = k === turn;
+      const air = st.hop === k;
+      return {
+        x: s.x + W / 2 + off[0], y: s.y + H / 2 + 3 + off[1], slices: slicesFor(pl),
+        hz: air ? 22 : 0, ease: air ? 'ease-out' : 'ease-in', shadowScale: air ? 0.6 : 1,
+        ground: cur ? 'rgba(217, 65, 30, 0.35)' : 'rgba(10, 14, 24, 0.28)',
+        ring: cur ? '0 0 0 2px #D9411E' : 'none'
+      };
+    });
+    const order = players.map((pl, k) => {
+      const cur = k === turn;
+      return {initial: pl.initial, color: pl.color, label: pl.num + ' ' + pl.name, border: cur ? '#D9411E' : '#FFFFFF', bg: cur ? '#FFF1EC' : '#FFFFFF', fg: cur ? '#B8361A' : st.rest[k] > 0 ? '#5B2E9E' : '#1F2430'};
+    });
+    const layouts = {1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8]};
+    const placement = {1: 'translateZ(58px)', 6: 'rotateY(180deg) translateZ(58px)', 3: 'rotateY(90deg) translateZ(58px)', 4: 'rotateY(-90deg) translateZ(58px)', 5: 'rotateX(90deg) translateZ(58px)', 2: 'rotateX(-90deg) translateZ(58px)'};
+    const faces = [1, 2, 3, 4, 5, 6].map((n) => ({
+      tf: placement[n], pip: n === 1 ? '#D9411E' : '#1F2430',
+      pips: [0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => ({o: layouts[n].indexOf(k) >= 0 ? 1 : 0}))
+    }));
+    const show = {1: [0, 0], 6: [0, -180], 3: [0, -90], 4: [0, 90], 5: [-90, 0], 2: [90, 0]};
+    const v = st.value;
+    const spin = 720 * st.spins;
+    const josa = (v === 2 || v === 4 || v === 5) ? '가' : '이';
+    const diceUp = phase === 'ready' || phase === 'rolling' || phase === 'result';
+    const overlay = diceUp || phase === 'mission' || phase === 'effect' || phase === 'won';
+    const hint = phase === 'rolling' ? '데굴데굴…' : phase === 'result' ? v + josa + ' 나왔어요!' : '주사위를 눌러서 굴려요';
+    const eff = st.eff || {kind: 'back', title: '', sub: ''};
+    const chips = {
+      forward: ['보상', '#DDF3E4', '#17663A'], back: ['벌칙', '#FFE3D6', '#9A3A10'],
+      rest: ['벌칙', '#EEE3FA', '#5B2E9E'], resting: ['쉬는 차례', '#EEE3FA', '#5B2E9E']
+    };
+    const chip = chips[eff.kind] || chips.back;
+    return {
+      roads, cells, pieces, order, faces,
+      rx: show[v][0] + spin, ry: show[v][1] + spin,
+      roll: () => this.roll(), reset: () => this.reset(), openDice: () => this.openDice(),
+      btnOpacity: phase === 'turn' ? 1 : 0, btnPointer: phase === 'turn' ? 'auto' : 'none',
+      ovOpacity: overlay ? 1 : 0, ovPointer: overlay ? 'auto' : 'none', ovDim: phase === 'effect' ? 0.4 : 0.62,
+      showDice: diceUp, showMission: phase === 'mission', showEffect: phase === 'effect', showWin: phase === 'won',
+      winName: st.winner >= 0 ? players[st.winner].name : '',
+      turnName: players[turn].name, turnNum: players[turn].num, turnColor: players[turn].color,
+      hint, hintSize: phase === 'result' ? 32 : 18,
+      topic: st.topic, left: st.left, missionChip: st.cell + '번 칸 · 미션',
+      ringOffset: 552.9 * (1 - st.left / total),
+      effChip: chip[0], effChipBg: chip[1], effChipFg: chip[2], effTitle: eff.title, effSub: eff.sub
+    };
+  }
+}
+</script>
+</body>
+</html>
