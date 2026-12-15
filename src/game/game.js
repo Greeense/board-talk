@@ -2,15 +2,33 @@
 // 화면(React)도 3D(Three.js)도 전혀 모른다. 방 상태를 받아서 새 방 상태를 돌려주기만 한다.
 // 그래서 브라우저 없이 node로 규칙만 따로 테스트할 수 있다 (tests/game.test.js).
 //
-// 1단계: 차례, 주사위, 말 이동, 골인.
-// 칸 효과와 카드(2단계), 순서 섞기와 순위(3단계), 방 저장(4단계)은 단계마다 여기에 더한다.
+// 1단계: 차례, 주사위, 말 이동, 골인. 2단계: 칸 효과, 미션·벌칙 카드, 지명, 쉬기.
+// 순서 섞기와 순위(3단계), 방 저장(4단계)은 단계마다 여기에 더한다.
+//
+// 한 차례의 흐름 (phase):
+//   waiting ─rollDice→ moving ─applyCell→ 미션·벌칙칸: cardReady ─dealCards→ cardPicking ─pickCard→ mission 또는 effect
+//                                         앞으로칸: effect · 골: finished
+//   mission·effect ─nextTurn→ waiting (다음 사람)
 
 export const DICE_SIDES = 6;
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 8;
+export const MISSION_SECONDS = 60;
+export const CARD_CHOICES = 3; // 한 번에 펼치는 카드 수
 
-// 새 게임(방)을 만든다. players: [{ id?, name, photo? }], board: [{ type, value? }]
-export function createGame({ players, board, mapId = 'field' }) {
+// 새 게임(방)을 만든다.
+// players: [{ id?, name, photo? }], board: [{ type, value? }]
+// missions: [{ id, text, named? }], penalties: [{ id, text, effect, value?, named? }]
+// 지명 카드(named)의 번호(target)는 여기서 참가자 수 안에서 랜덤으로 정하고, 그 방에서는 바뀌지 않는다.
+export function createGame({
+  players,
+  board,
+  mapId = 'field',
+  missions = [],
+  penalties = [],
+  missionSeconds = MISSION_SECONDS,
+  random = Math.random,
+}) {
   if (!Array.isArray(players) || players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) {
     throw new Error('참가자는 ' + MIN_PLAYERS + '~' + MAX_PLAYERS + '명이어야 해요');
   }
@@ -23,17 +41,36 @@ export function createGame({ players, board, mapId = 'field' }) {
     position: 0,
     skipTurns: 0,
   }));
+  const target = (c) => (c.named ? Math.min(list.length, Math.floor(random() * list.length) + 1) : null);
   return {
     mapId,
     board: board.map((c, i) => ({ index: i, type: c.type, value: c.value ?? null })),
     players: list,
     order: list.map((p) => p.id), // 진행 순서 (3단계에서 섞는다)
     turnIndex: 0,
-    phase: 'waiting', // waiting: 주사위를 기다림 · moving: 굴려서 이동함 · finished: 누가 골인해서 끝남
+    // waiting: 주사위를 기다림 · moving: 굴려서 이동함 · cardReady: 카드 뽑기를 기다림 · cardPicking: 3장 중 고르는 중
+    // mission: 미션 이야기 중 · effect: 앞으로·뒤로·쉬기·행동 벌칙을 보여 주는 중 · finished: 누가 골인해서 끝남
+    phase: 'waiting',
     lastRoll: null,
     winnerId: null,
+    missionCards: missions.map((c) => ({ id: c.id, text: c.text, target: target(c) })),
+    penaltyCards: penalties.map((c) => ({ id: c.id, text: c.text, effect: c.effect, value: c.value ?? 0, target: target(c) })),
+    used: { mission: [], penalty: [] }, // 이번 판에 뽑은 카드 id
+    missionSeconds,
+    skipped: [], // 이번 차례가 오기 전에 쉬어서 건너뛴 사람 [{ playerId, left }]
+    ...noCard,
   };
 }
+
+// 한 차례 동안만 쓰는 칸들. 차례가 넘어가면 비운다.
+const noCard = {
+  cardKind: null, // 지금 뽑을 카드: 'mission' | 'penalty'
+  cardChoices: [], // 펼친 3장의 id
+  drawnCard: null, // 고른 카드
+  doerId: null, // 그 카드를 할 사람 (지명 카드면 지명된 사람)
+  missionEndsAt: null, // 미션이 끝나는 시각 (새로고침해도 처음부터 다시 세지 않게 시각으로 둔다)
+  effect: null, // { kind: 'forward' | 'back' | 'rest' | 'act', playerId, value, from?, to?, path? }
+};
 
 export const goalIndex = (room) => room.board.length - 1;
 export const playerById = (room, id) => room.players.find((p) => p.id === id) ?? null;
@@ -70,12 +107,99 @@ export function rollDice(room, random = Math.random) {
   };
 }
 
-// 다음 사람 차례로 넘긴다. 쉬는 사람(skipTurns > 0)은 1턴 줄이고 건너뛴다.
-export function nextTurn(room) {
+export const deckOf = (room, kind) => (kind === 'penalty' ? room.penaltyCards : room.missionCards);
+export const cardById = (room, kind, id) => deckOf(room, kind).find((c) => c.id === id) ?? null;
+
+// 도착한 칸의 효과. 미션·벌칙칸이면 카드 뽑기를 기다리고, 앞으로칸이면 그만큼 옮긴다.
+// 주사위로 도착했을 때 한 번만 부른다 (효과로 옮겨간 칸의 효과는 다시 실행하지 않는다).
+export function applyCell(room) {
+  if (room.phase !== 'moving') throw new Error('지금은 칸 효과를 쓸 수 없어요 (' + room.phase + ')');
+  const me = currentPlayer(room);
+  const cell = room.board[me.position];
+  if (cell.type === 'mission' || cell.type === 'penalty') return { ...room, ...noCard, phase: 'cardReady', cardKind: cell.type };
+  if (cell.type === 'forward') return moveBy(room, me.id, cell.value ?? 0, 'forward');
+  return room;
+}
+
+// 효과로 옮기기: 출발보다 뒤로, 골보다 앞으로는 가지 않는다. 앞으로 가다 골에 닿으면 바로 끝난다.
+function moveBy(room, id, steps, kind) {
+  const from = playerById(room, id).position;
+  const goal = goalIndex(room);
+  const to = Math.min(goal, Math.max(0, from + steps));
+  const dir = Math.sign(to - from);
+  const path = Array.from({ length: Math.abs(to - from) }, (_, k) => from + dir * (k + 1));
+  const finished = to === goal;
+  return {
+    ...room,
+    players: room.players.map((p) => (p.id === id ? { ...p, position: to } : p)),
+    phase: finished ? 'finished' : 'effect',
+    winnerId: finished ? id : null,
+    effect: { kind, playerId: id, value: Math.abs(steps), from, to, path },
+  };
+}
+
+// 남은 카드 중 3장을 펼친다. 남은 카드가 3장보다 적으면 쓴 카드까지 다시 섞는다.
+export function dealCards(room, random = Math.random) {
+  if (room.phase !== 'cardReady') throw new Error('지금은 카드를 뽑을 수 없어요 (' + room.phase + ')');
+  const kind = room.cardKind;
+  const all = deckOf(room, kind).map((c) => c.id);
+  if (all.length < CARD_CHOICES) throw new Error('카드가 ' + CARD_CHOICES + '장보다 적어요');
+  let used = room.used[kind];
+  let pool = all.filter((id) => !used.includes(id));
+  if (pool.length < CARD_CHOICES) {
+    used = [];
+    pool = all;
+  }
+  pool = [...pool];
+  const cardChoices = [];
+  while (cardChoices.length < CARD_CHOICES) {
+    const k = Math.min(pool.length - 1, Math.floor(random() * pool.length));
+    cardChoices.push(pool.splice(k, 1)[0]);
+  }
+  return { ...room, phase: 'cardPicking', cardChoices, used: { ...room.used, [kind]: used } };
+}
+
+// 펼친 3장 중 index번째(0~2)를 고른다. 지명 카드면 지명된 번호의 참가자가, 아니면 뽑은 사람이 한다.
+// 미션은 now부터 60초 뒤를 끝나는 시각으로 적고, 벌칙은 바로 적용한다.
+export function pickCard(room, index, now = Date.now()) {
+  if (room.phase !== 'cardPicking') throw new Error('지금은 카드를 고를 수 없어요 (' + room.phase + ')');
+  const kind = room.cardKind;
+  const card = cardById(room, kind, room.cardChoices[index]);
+  if (!card) throw new Error('없는 카드예요');
+  const doer = room.players.find((p) => p.num === card.target) ?? currentPlayer(room);
+  const base = {
+    ...room,
+    used: { ...room.used, [kind]: [...room.used[kind], card.id] },
+    drawnCard: card,
+    doerId: doer.id,
+  };
+  if (kind === 'mission') return { ...base, phase: 'mission', missionEndsAt: now + room.missionSeconds * 1000 };
+  if (card.effect === 'back') return moveBy(base, doer.id, -card.value, 'back');
+  if (card.effect === 'rest') {
+    return {
+      ...base,
+      phase: 'effect',
+      players: base.players.map((p) => (p.id === doer.id ? { ...p, skipTurns: p.skipTurns + card.value } : p)),
+      effect: { kind: 'rest', playerId: doer.id, value: card.value },
+    };
+  }
+  return { ...base, phase: 'effect', effect: { kind: 'act', playerId: doer.id, value: 0 } };
+}
+
+// 미션이 몇 초 남았는지 (0이면 끝)
+export const missionLeft = (room, now = Date.now()) => Math.max(0, Math.ceil((room.missionEndsAt - now) / 1000));
+
+// 다음 사람 차례로 넘긴다. 쉬는 사람(skipTurns > 0)은 1턴 줄이고 건너뛰고, 누구를 건너뛰었는지 skipped에 적는다.
+// 카드를 아직 안 뽑았거나 미션 시간이 남았으면 넘길 수 없다.
+export function nextTurn(room, now = Date.now()) {
   if (room.phase === 'finished') return room;
+  if (room.phase === 'waiting') throw new Error('아직 주사위를 굴리지 않았어요');
+  if (room.phase === 'cardReady' || room.phase === 'cardPicking') throw new Error('카드를 먼저 뽑아야 해요');
+  if (room.phase === 'mission' && now < room.missionEndsAt) throw new Error('미션 시간이 아직 남았어요');
   const n = room.order.length;
   const players = room.players.map((p) => ({ ...p }));
   const byId = (id) => players.find((p) => p.id === id);
+  const skipped = [];
   let idx = room.turnIndex;
   // 모두 쉬는 중이어도 1턴씩 줄어들기 때문에 반드시 끝난다
   for (;;) {
@@ -83,9 +207,10 @@ export function nextTurn(room) {
     const p = byId(room.order[idx]);
     if (p.skipTurns > 0) {
       p.skipTurns -= 1;
+      skipped.push({ playerId: p.id, left: p.skipTurns });
       continue;
     }
     break;
   }
-  return { ...room, players, turnIndex: idx, phase: 'waiting' };
+  return { ...room, ...noCard, players, turnIndex: idx, phase: 'waiting', skipped };
 }

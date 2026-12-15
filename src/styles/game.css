@@ -1,0 +1,183 @@
+/* 게임 화면: 왼쪽 순서 목록, 가운데 3D 보드판 자리, 그 위에 겹친 맵 전체보기·주사위 굴리기 버튼. */
+
+/* 게임 화면 배치: 왼쪽 순서 목록 + 오른쪽 보드판 */
+.game {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 32px;
+  padding: 36px;
+}
+
+.side {
+  width: 420px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.brand-badge {
+  width: 84px;
+  height: 84px;
+  border-radius: 24px;
+  background: var(--red);
+  box-shadow: 0 6px 0 var(--red-side);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.brand b {
+  display: block;
+  font-size: 46px;
+  line-height: 1.1;
+}
+.brand small {
+  font-size: 26px;
+  color: var(--muted);
+}
+
+.turn-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.turn {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 98px;
+  padding: 0 20px;
+  border-radius: 24px;
+  background: #ffffff;
+  border: 3px solid var(--line);
+}
+.turn.is-current {
+  background: var(--red-tint);
+  border-color: var(--red);
+}
+.turn-num {
+  width: 30px;
+  font-size: 32px;
+  color: var(--muted);
+  text-align: center;
+}
+.turn-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.turn-text b {
+  font-size: 36px;
+}
+.turn-text small {
+  font-size: 26px;
+  color: var(--muted);
+}
+.turn.is-current .turn-text small {
+  color: var(--red-dark);
+  font-weight: 700;
+}
+
+/* 참가자 동그라미 (사진이 없으면 말 색 + 첫 글자) */
+.medal {
+  flex: none;
+  border-radius: 50%;
+  border: 4px solid;
+  color: #ffffff;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.85);
+}
+
+/* 보드판 자리: 3D 그림판 위에 버튼을 겹친다 */
+.board-area {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border-radius: 32px;
+  overflow: hidden;
+  background: #dce8f4;
+}
+.board-view,
+.board-view canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.map-btn {
+  position: absolute;
+  top: 28px;
+  right: 28px;
+  height: 84px;
+  padding: 0 36px;
+  border-radius: 24px;
+  font-size: 34px;
+}
+
+.roll-btn {
+  position: absolute;
+  left: 50%;
+  bottom: 44px;
+  transform: translateX(-50%);
+  height: 140px;
+  padding: 0 64px 0 48px;
+  border-radius: 36px;
+}
+.roll-btn:active {
+  transform: translateX(-50%) translateY(6px);
+}
+.roll-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+}
+.roll-text small {
+  font-size: 30px;
+  opacity: 0.92;
+}
+.roll-text b {
+  font-size: 54px;
+}
+
+.toast {
+  position: absolute;
+  top: 36px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 20px 44px;
+  border-radius: 999px;
+  background: rgba(31, 36, 48, 0.88);
+  color: #ffffff;
+  font-size: 42px;
+  white-space: nowrap;
+}
+
+/* 카드 뽑기 창을 X로 닫았을 때 주사위 버튼 자리에 뜨는 버튼 (색은 카드 종류 색) */
+.btn-kind {
+  background: var(--kind);
+  color: #ffffff;
+  box-shadow: 0 10px 0 var(--kind-side);
+}
+.btn-kind:active {
+  box-shadow: 0 4px 0 var(--kind-side);
+}
+
+/* 순서 목록에서 쉬는 사람 */
+.turn.is-resting .turn-text small {
+  color: #5b2e9e;
+  font-weight: 700;
+}

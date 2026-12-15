@@ -1,0 +1,138 @@
+/* 카드: 카드 뽑기 팝업, 카드 30장 섞기·3장 고르기·뒤집기.
+   카드 색은 --kind(뒷면), --kind-side(아래 두께)로 받는다. 미션 파랑, 벌칙 주황 (src/components/kinds.js). */
+
+/* 카드 뽑기 팝업의 카드 부채 그림 */
+.card-fan {
+  position: relative;
+  width: 300px;
+  height: 200px;
+}
+.card-fan i {
+  position: absolute;
+  left: 95px;
+  top: 16px;
+  width: 110px;
+  height: 158px;
+  border-radius: 18px;
+  background: var(--kind);
+  box-shadow: inset 0 0 0 6px rgba(255, 255, 255, 0.9), 0 8px 0 var(--kind-side);
+  transform-origin: 50% 120%;
+}
+.draw-title {
+  margin: 0;
+  font-size: 68px;
+  line-height: 1.25;
+  font-weight: 700;
+  word-break: keep-all;
+}
+.draw-button {
+  width: 100%;
+  height: 132px;
+  margin-top: 8px;
+  border-radius: 34px;
+  font-size: 56px;
+  font-weight: 700;
+}
+
+/* 카드 30장이 놓이는 자리 */
+.cards-title {
+  margin: 0;
+  font-size: 76px;
+  font-weight: 700;
+}
+.cards-hint {
+  margin: 0;
+  min-height: 60px;
+  font-size: 42px;
+}
+.card-area {
+  position: relative;
+  width: 1500px;
+  height: 590px;
+  perspective: 2200px;
+}
+.card {
+  position: absolute;
+  left: 615px;
+  top: 90px;
+  width: 270px;
+  height: 378px;
+  padding: 0;
+  border: none;
+  background: none;
+  transform-style: preserve-3d;
+}
+.card.can-pick {
+  cursor: pointer;
+}
+.card-inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.6s ease;
+}
+.card-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+.card-back,
+.card-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 28px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.card-back {
+  background: var(--kind);
+  box-shadow: inset 0 0 0 7px rgba(255, 255, 255, 0.9), inset 0 0 0 18px var(--kind),
+    inset 0 0 0 20px rgba(255, 255, 255, 0.45), 0 9px 0 var(--kind-side);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 120px;
+}
+.card-face {
+  flex-direction: column;
+  gap: 16px;
+  padding: 30px 22px;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 7px var(--kind);
+  transform: rotateY(180deg);
+  color: var(--ink);
+  text-align: center;
+}
+.card-face .chip {
+  padding: 6px 18px;
+  font-size: 23px;
+}
+.card-who {
+  font-size: 23px;
+  font-weight: 700;
+  color: var(--red-dark);
+  word-break: keep-all;
+}
+.card-text {
+  text-wrap: balance;
+  font-size: 35px;
+  line-height: 1.3;
+  font-weight: 700;
+  word-break: keep-all;
+}
+/* 펼친 카드 아래 번호 (1·2·3) */
+.card-badge {
+  position: absolute;
+  left: 99px;
+  bottom: -98px;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 42px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.3s;
+}

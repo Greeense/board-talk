@@ -3,8 +3,8 @@
 친구들이 한자리에 모였을 때 TV나 모니터 같은 **큰 화면 하나를 다 같이 보며** 하는 웹 파티 보드게임입니다.
 주사위를 굴려 말을 움직이고, 도착한 칸의 주제로 **1분씩 이야기**해요.
 
-> 지금은 개발 1단계 "보드판과 주사위"까지 만들어져 있어요. 3D 보드판에서 시험용 참가자로 주사위를 굴려 골까지 갈 수 있어요.
-> 다음 작업은 2단계 "칸 효과와 카드"예요. 켜 보는 방법은 아래 "실행 방법"에 있어요.
+> 지금은 개발 2단계 "칸 효과와 카드"까지 만들어져 있어요. 시험용 참가자로 주사위를 굴리고, 카드를 뽑아 미션과 벌칙을 하면서 골까지 갈 수 있어요.
+> 다음 작업은 3단계 "순서와 승리"예요. 켜 보는 방법은 아래 "실행 방법"에 있어요.
 
 ---
 
@@ -80,7 +80,7 @@
 - 화면에는 "2번 참가자(현우)에게 : 올해 가장 재밌게 본 영화 말하기"처럼 나와요.
 - 방 만들기의 "미션카드 설정", "벌칙카드 설정" 버튼으로 30장 목록("번호 | 카드 내용 | 지명")을 미리 볼 수 있어요.
 
-카드 60장 초안은 [기획서](docs/기획서.md) 맨 아래 "카드 목록 초안"에 있어요. 실제 개발에서는 `src/data/missions.json`, `src/data/penalties.json`으로 빼서 코드를 고치지 않고 카드만 바꿀 수 있게 합니다.
+카드 60장 초안은 [기획서](docs/기획서.md) 맨 아래 "카드 목록 초안"에 있어요. 게임은 `src/data/missions.json`, `src/data/penalties.json`을 읽으니, 카드를 바꾸고 싶으면 코드는 두고 이 두 파일만 고치면 돼요.
 
 ## 맵과 화면 따라가기
 
@@ -169,7 +169,7 @@
 | `nextTurn` | 방 | 다음 차례로 넘긴 방 (쉬는 사람은 1턴 줄이고 건너뜀) |
 | `rankPlayers` | 방 | 순위 목록 (골까지 남은 칸이 적은 순서, 같으면 같은 등수: 1, 2, 2, 4) |
 
-위 표는 다 만들었을 때의 모습이에요. 1단계까지는 `createGame`(방 만들기 전이라 시험용 참가자로 게임 만들기), `rollDice`, `nextTurn`이 있고, 나머지는 단계마다 더해요.
+위 표는 다 만들었을 때의 모습이에요. 2단계까지는 `createGame`(방 만들기 전이라 시험용 참가자로 게임 만들기. 카드 지명 번호도 여기서 정함), `rollDice`, `applyCell`, `dealCards`, `pickCard`, `nextTurn`이 있고, 나머지는 단계마다 더해요.
 
 ## 사용한 기술과 오픈소스
 
@@ -179,8 +179,8 @@
 | --- | --- |
 | JavaScript (ES 모듈) | 게임 규칙(`src/game/`), 화면(`src/pages/`, `src/components/`), 3D 장면(`src/scene/`). 빌드 없이 브라우저가 바로 읽는 모양으로 썼어요 |
 | HTML | `index.html` (첫 페이지, 오픈소스 파일을 이름으로 연결하는 import map) |
-| CSS | `src/styles.css` (버튼, 팝업, 큰 글씨) |
-| JSON | `src/data/` (칸 27개의 종류와 값, 맵의 칸 위치·높이·색) |
+| CSS | `src/styles/` (버튼, 게임 화면, 팝업, 카드. 큰 글씨) |
+| JSON | `src/data/` (칸 27개의 종류와 값, 맵의 칸 위치·높이·색, 미션카드·벌칙카드 60장) |
 | Markdown | 문서 (README, 기획서, WORKLOG) |
 
 TypeScript와 JSX는 쓰지 않아요. 둘 다 브라우저가 바로 읽지 못해서 변환(빌드)이 필요하기 때문이에요.
@@ -223,7 +223,7 @@ TypeScript와 JSX는 쓰지 않아요. 둘 다 브라우저가 바로 읽지 못
 
 ## 폴더 구조
 
-지금 있는 것 (1단계까지):
+지금 있는 것 (2단계까지):
 
 ```
 board-talk/
@@ -233,20 +233,26 @@ board-talk/
   index.html           첫 페이지. vendor의 React·Three.js와 src/main.js를 불러옴
   vendor/              React, ReactDOM, htm, Three.js 파일 (인터넷 없이도 동작)
   src/
-    main.js            화면 시작점 (참가자 수·그림 품질 읽기, 3D가 되는 기기인지 확인)
+    main.js            화면 시작점 (참가자 수·미션 시간·그림 품질 읽기, 3D가 되는 기기인지 확인)
     stage.js           1920×1080 화면을 창 크기에 맞춰 통째로 늘리고 줄임
     lib.js             React·htm을 한곳에서 꺼내 쓰기
-    styles.css         버튼, 팝업, 큰 글씨
+    styles/            base.css(색·글꼴·화면 틀·버튼), game.css(게임 화면),
+                       popup.css(주사위 창·미션·효과·골인), cards.css(카드 뽑기)
     pages/Game.js      게임 화면 (순서 목록, 보드판, 버튼, 팝업을 묶음)
     components/        BoardView(3D 그림판 자리), TurnList(순서 목록),
-                       DicePopup(주사위 창), GoalPopup(골인 팝업)
+                       DicePopup(주사위 창), CardDrawPopup(카드 뽑기 팝업),
+                       CardPicker(30장 섞기·3장 고르기·뒤집기), MissionPopup(미션과 60초 타이머),
+                       EffectPopup(앞으로·뒤로·쉬기·행동 벌칙), GoalPopup(골인 팝업),
+                       kinds(미션·벌칙 이름과 색)
     scene/             Three.js 3D 장면: scene(카메라 따라가기·전체보기), board(보드판),
                        pawn(말과 메달), dice(주사위), looks(색·글자), textures(칸·메달·주사위 면 그림)
-    game/game.js       게임 규칙: 게임 만들기, 주사위, 이동, 다음 차례, 골인 (화면 코드와 분리)
+    game/game.js       게임 규칙: 주사위, 이동, 칸 효과, 카드, 지명, 쉬기, 골인 (화면 코드와 분리)
     data/board.json    칸 27개의 종류와 값
+    data/missions.json    미션카드 30장
+    data/penalties.json   벌칙카드 30장
     data/maps/field.json  들판 길 맵의 칸 위치·높이·색
     data/players.js    시험용 참가자 8명 (4단계에서 방 만들기에 입력한 이름·사진으로 바뀜)
-  tests/game.test.js   게임 규칙 시험 10개 (`node --test`)
+  tests/game.test.js   게임 규칙 시험 23개 (`node --test`)
   test/index.html      시안 단계에서 만든 한 파일짜리 체험 페이지 (실제 게임과 따로)
   docs/
     기획서.md            개발기획서 원본
@@ -258,9 +264,6 @@ board-talk/
 앞으로 더할 것 (기획서 기준):
 
 ```
-  src/components/      CardDrawPopup, CardPicker, MissionPopup, EffectPopup   (2단계)
-  src/data/missions.json    미션카드 30장                                    (2단계)
-  src/data/penalties.json   벌칙카드 30장                                    (2단계)
   src/pages/           WaitingRoom, Result                                   (3단계)
   src/pages/           Home, Lobby, CreateRoom                               (4단계)
   src/components/      CardSettings, PhotoPicker                             (4단계)
@@ -290,7 +293,7 @@ React로 옮길 때 화면 배치, 색, 크기, 게임 로직을 여기서 가�
 
 ## 실행 방법
 
-지금은 1단계(보드판과 주사위)까지 만들어져 있어요. 시험용 참가자(지민, 현우, 서연, 도윤…)로 주사위를 굴려 골까지 갈 수 있어요.
+지금은 2단계(칸 효과와 카드)까지 만들어져 있어요. 시험용 참가자(지민, 현우, 서연, 도윤…)로 주사위를 굴리고 카드를 뽑으며 골까지 갈 수 있어요.
 설치(`npm install`)나 빌드(`npm run build`) 과정은 없어요.
 
 ```bash
@@ -300,8 +303,10 @@ python -m http.server 8000    # board-talk 폴더에서 실행
 그다음 브라우저에서 `http://localhost:8000`을 열면 돼요.
 
 - 참가자 수 바꾸기: `http://localhost:8000/?players=2` (2~8명, 기본 4명)
+- 미션 시간 줄이기: `http://localhost:8000/?mission=10` (5~60초, 기본 60초. 빨리 해 볼 때만 써요). 여러 개는 `?players=2&mission=10`처럼 `&`로 이어요
 - 느린 기기(오래된 TV 브라우저 등): 주소 뒤에 `?quality=low`를 붙이면 그림자를 끄고 화면을 가볍게 그려요
 - 게임 규칙 시험: `node --test` (board-talk 폴더에서. Node.js가 있어야 해요)
+
 `index.html`을 더블클릭해서 열면 화면 코드 불러오기가 막혀서 안 되니, 꼭 위처럼 간단한 웹서버로 열어 주세요. (VS Code의 Live Server 확장으로 열어도 돼요.)
 
 TV에 띄울 때는 노트북을 TV에 연결하고 브라우저를 전체 화면(F11)으로 열면 돼요. 태블릿 화면을 TV에 그대로 띄워(미러링) 터치로 진행해도 돼요.

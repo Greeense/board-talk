@@ -1,0 +1,108 @@
+/* 수다 보드게임 화면 스타일. 화면 전체를 TV 크기(1920×1080)로 그리고 stage.js가 창에 맞춰 늘리거나 줄인다.
+   2~3m 떨어져서 봐도 읽히게 글씨와 버튼을 크게 한다. 마우스를 올려야 보이는 효과(hover)는 쓰지 않는다. */
+/* 이 파일: 색 이름, 기본 글꼴, 1920×1080 화면 틀, 불러오기 안내, 버튼. */
+
+:root {
+  --ink: #1f2430;
+  --muted: #5b6475;
+  --line: #e3e7ee;
+  --red: #d9411e;
+  --red-side: #9e2c12;
+  --red-tint: #fff1ec;
+  --red-dark: #b8361a;
+  --page: #eef1f6;
+  --font: 'Jua', 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #c9d0dc;
+  font-family: var(--font);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: var(--page);
+  transform-origin: center center;
+}
+
+.load-note,
+.load-error {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  font-size: 44px;
+  text-align: center;
+  color: var(--muted);
+}
+.load-error b {
+  font-size: 64px;
+  color: var(--ink);
+}
+.load-error code {
+  padding: 4px 14px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--red-dark);
+}
+
+/* 버튼: 손가락으로 누르기 좋게 크게. 누르는 동안만 살짝 들어간다. */
+button {
+  font: inherit;
+  color: inherit;
+  touch-action: manipulation;
+}
+.btn {
+  border: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+.btn:active {
+  transform: translateY(6px);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.btn-red {
+  background: var(--red);
+  color: #ffffff;
+  box-shadow: 0 10px 0 var(--red-side);
+}
+.btn-red:active {
+  box-shadow: 0 4px 0 var(--red-side);
+}
+.btn-white {
+  background: #ffffff;
+  color: var(--ink);
+  border: 3px solid #c9d0dc;
+  box-shadow: 0 8px 0 #c9d0dc;
+}
+.btn-white:active {
+  box-shadow: 0 2px 0 #c9d0dc;
+}
