@@ -296,5 +296,6 @@ export class BoardScene {
     this.ring.geometry.dispose();
     this.ring.material.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss(); // "한 판 더"를 할 때마다 그림판이 쌓이지 않게
   }
 }

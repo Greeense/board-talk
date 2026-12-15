@@ -1,12 +1,13 @@
-// 게임 화면 (1단계: 보드판과 주사위, 2단계: 칸 효과와 카드).
+// 게임 화면. 대기실에서 순서를 섞은 방(start)을 받아 한 판을 진행하고, 골인하면 끝난 방을 onFinish로 돌려준다.
 // 왼쪽 순서 목록, 가운데 3D 보드판, 그 위에 겹친 버튼과 팝업.
 // 규칙은 game.js가 정하고, 3D 장면(BoardScene)과 주사위(DiceView)는 그 결과를 보여 주기만 한다.
 import { html, useState, useRef, wait } from '../lib.js';
 import {
-  createGame, rollDice, applyCell, dealCards, pickCard, nextTurn,
+  rollDice, applyCell, dealCards, pickCard, nextTurn,
   currentPlayer, playerById, goalIndex, deckOf, cardById,
 } from '../game/game.js';
 import { BoardView } from '../components/BoardView.js';
+import { Brand, DiceIcon } from '../components/Brand.js';
 import { TurnList } from '../components/TurnList.js';
 import { DicePopup } from '../components/DicePopup.js';
 import { CardDrawPopup } from '../components/CardDrawPopup.js';
@@ -21,15 +22,6 @@ const RESULT_MS = 1300; // 나온 숫자 면을 정면으로 돌린 뒤 보여 �
 const ARRIVE_MS = 600; // 도착한 칸을 보여 주고 다음 일로 넘어가기 전
 const EFFECT_MS = 2000; // 효과 팝업(앞으로·뒤로·쉬기·쉬는 차례)을 보여 주는 시간
 
-export const DiceIcon = () => html`
-  <svg width="56" height="56" viewBox="0 0 24 24" aria-hidden="true">
-    <rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="#FFFFFF" stroke-width="2"></rect>
-    <circle cx="8" cy="8" r="1.6" fill="#FFFFFF"></circle><circle cx="16" cy="8" r="1.6" fill="#FFFFFF"></circle>
-    <circle cx="12" cy="12" r="1.6" fill="#FFFFFF"></circle><circle cx="8" cy="16" r="1.6" fill="#FFFFFF"></circle>
-    <circle cx="16" cy="16" r="1.6" fill="#FFFFFF"></circle>
-  </svg>
-`;
-
 const CardIcon = () => html`
   <svg width="56" height="56" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinejoin="round">
     <rect x="3.5" y="5" width="10" height="14" rx="2" transform="rotate(-10 8.5 12)"></rect>
@@ -37,10 +29,8 @@ const CardIcon = () => html`
   </svg>
 `;
 
-export function Game({ map, cells, people, missions, penalties, missionSeconds, quality, debug, onRestart }) {
-  const [room, setRoom] = useState(() =>
-    createGame({ players: people, board: cells, mapId: map.id, missions, penalties, missionSeconds }),
-  );
+export function Game({ map, cells, people, start, quality, debug, onFinish }) {
+  const [room, setRoom] = useState(start);
   const [live, setLive] = useState({}); // 말이 움직이는 동안의 칸 번호
   const [dice, setDice] = useState(null); // 주사위 창: null | { phase: 'ready' | 'rolling' | 'result', value }
   // 카드 창: null | { step: 'draw'(뽑기 팝업) | 'later'(X로 닫아 둠) | 'shuffle' | 'pick' | 'flip', picked }
@@ -245,14 +235,8 @@ export function Game({ map, cells, people, missions, penalties, missionSeconds, 
   return html`
     <div className="game">
       <aside className="side">
-        <div className="brand">
-          <span className="brand-badge"><${DiceIcon} /></span>
-          <span>
-            <b>수다 보드게임</b>
-            <small>${map.name} · ${people.length}명</small>
-          </span>
-        </div>
-        <${TurnList} people=${people} positions=${positions} skips=${skips} currentId=${finished ? null : me.id} restingId=${restingId} goal=${goalIndex(room)} />
+        <${Brand} sub=${map.name + ' · ' + people.length + '명'} />
+        <${TurnList} people=${room.order.map(personOf)} positions=${positions} skips=${skips} currentId=${finished ? null : me.id} restingId=${restingId} goal=${goalIndex(room)} />
       </aside>
 
       <main className="board-area" aria-label="보드판">
@@ -305,7 +289,7 @@ export function Game({ map, cells, people, missions, penalties, missionSeconds, 
         onEnd=${() => endTurn(roomRef.current)}
       />`}
       ${notice && html`<${EffectPopup} notice=${notice} onDone=${finishAct} />`}
-      ${goalShown && html`<${GoalPopup} person=${personOf(room.winnerId)} onRestart=${onRestart} />`}
+      ${goalShown && html`<${GoalPopup} person=${personOf(room.winnerId)} onNext=${() => onFinish(roomRef.current)} />`}
     </div>
   `;
 }

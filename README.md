@@ -3,8 +3,8 @@
 친구들이 한자리에 모였을 때 TV나 모니터 같은 **큰 화면 하나를 다 같이 보며** 하는 웹 파티 보드게임입니다.
 주사위를 굴려 말을 움직이고, 도착한 칸의 주제로 **1분씩 이야기**해요.
 
-> 지금은 개발 2단계 "칸 효과와 카드"까지 만들어져 있어요. 시험용 참가자로 주사위를 굴리고, 카드를 뽑아 미션과 벌칙을 하면서 골까지 갈 수 있어요.
-> 다음 작업은 3단계 "순서와 승리"예요. 켜 보는 방법은 아래 "실행 방법"에 있어요.
+> 지금은 개발 3단계 "순서와 승리"까지 만들어져 있어요. 시험용 참가자로 순서를 섞고, 골까지 한 판을 하고, 순위를 볼 수 있어요.
+> 다음 작업은 4단계 "방과 저장"이에요. 켜 보는 방법은 아래 "실행 방법"에 있어요.
 
 ---
 
@@ -169,7 +169,7 @@
 | `nextTurn` | 방 | 다음 차례로 넘긴 방 (쉬는 사람은 1턴 줄이고 건너뜀) |
 | `rankPlayers` | 방 | 순위 목록 (골까지 남은 칸이 적은 순서, 같으면 같은 등수: 1, 2, 2, 4) |
 
-위 표는 다 만들었을 때의 모습이에요. 2단계까지는 `createGame`(방 만들기 전이라 시험용 참가자로 게임 만들기. 카드 지명 번호도 여기서 정함), `rollDice`, `applyCell`, `dealCards`, `pickCard`, `nextTurn`이 있고, 나머지는 단계마다 더해요.
+위 표는 다 만들었을 때의 모습이에요. 3단계까지는 `createRoom`만 빼고 다 있어요. 방 만들기 화면이 아직 없어서, 지금은 `createGame`이 시험용 참가자로 방을 만들어요 (카드 지명 번호도 여기서 정함).
 
 ## 사용한 기술과 오픈소스
 
@@ -223,7 +223,7 @@ TypeScript와 JSX는 쓰지 않아요. 둘 다 브라우저가 바로 읽지 못
 
 ## 폴더 구조
 
-지금 있는 것 (2단계까지):
+지금 있는 것 (3단계까지):
 
 ```
 board-talk/
@@ -233,26 +233,28 @@ board-talk/
   index.html           첫 페이지. vendor의 React·Three.js와 src/main.js를 불러옴
   vendor/              React, ReactDOM, htm, Three.js 파일 (인터넷 없이도 동작)
   src/
-    main.js            화면 시작점 (참가자 수·미션 시간·그림 품질 읽기, 3D가 되는 기기인지 확인)
+    main.js            화면 시작점 (참가자 수·미션 시간·그림 품질 읽기, 화면 바꾸기: 대기실 → 게임 → 결과)
     stage.js           1920×1080 화면을 창 크기에 맞춰 통째로 늘리고 줄임
     lib.js             React·htm을 한곳에서 꺼내 쓰기
     styles/            base.css(색·글꼴·화면 틀·버튼), game.css(게임 화면),
-                       popup.css(주사위 창·미션·효과·골인), cards.css(카드 뽑기)
-    pages/Game.js      게임 화면 (순서 목록, 보드판, 버튼, 팝업을 묶음)
+                       popup.css(주사위 창·미션·효과·골인), cards.css(카드 뽑기),
+                       waiting.css(대기실), result.css(결과)
+    pages/             WaitingRoom(대기실: 순서 섞기), Game(게임 화면: 순서 목록, 보드판, 버튼,
+                       팝업을 묶음), Result(결과: 1등 크게, 2등부터 순위)
     components/        BoardView(3D 그림판 자리), TurnList(순서 목록),
                        DicePopup(주사위 창), CardDrawPopup(카드 뽑기 팝업),
                        CardPicker(30장 섞기·3장 고르기·뒤집기), MissionPopup(미션과 60초 타이머),
                        EffectPopup(앞으로·뒤로·쉬기·행동 벌칙), GoalPopup(골인 팝업),
-                       kinds(미션·벌칙 이름과 색)
+                       Brand(왼쪽 위 게임 이름), kinds(미션·벌칙 이름과 색)
     scene/             Three.js 3D 장면: scene(카메라 따라가기·전체보기), board(보드판),
                        pawn(말과 메달), dice(주사위), looks(색·글자), textures(칸·메달·주사위 면 그림)
-    game/game.js       게임 규칙: 주사위, 이동, 칸 효과, 카드, 지명, 쉬기, 골인 (화면 코드와 분리)
+    game/game.js       게임 규칙: 순서 섞기, 주사위, 이동, 칸 효과, 카드, 지명, 쉬기, 순위 (화면 코드와 분리)
     data/board.json    칸 27개의 종류와 값
     data/missions.json    미션카드 30장
     data/penalties.json   벌칙카드 30장
     data/maps/field.json  들판 길 맵의 칸 위치·높이·색
     data/players.js    시험용 참가자 8명 (4단계에서 방 만들기에 입력한 이름·사진으로 바뀜)
-  tests/game.test.js   게임 규칙 시험 23개 (`node --test`)
+  tests/game.test.js   게임 규칙 시험 29개 (`node --test`)
   test/index.html      시안 단계에서 만든 한 파일짜리 체험 페이지 (실제 게임과 따로)
   docs/
     기획서.md            개발기획서 원본
@@ -264,7 +266,6 @@ board-talk/
 앞으로 더할 것 (기획서 기준):
 
 ```
-  src/pages/           WaitingRoom, Result                                   (3단계)
   src/pages/           Home, Lobby, CreateRoom                               (4단계)
   src/components/      CardSettings, PhotoPicker                             (4단계)
   src/game/storage.js  방 저장, 불러오기, 삭제 (localStorage)                (4단계)
@@ -293,7 +294,7 @@ React로 옮길 때 화면 배치, 색, 크기, 게임 로직을 여기서 가�
 
 ## 실행 방법
 
-지금은 2단계(칸 효과와 카드)까지 만들어져 있어요. 시험용 참가자(지민, 현우, 서연, 도윤…)로 주사위를 굴리고 카드를 뽑으며 골까지 갈 수 있어요.
+지금은 3단계(순서와 승리)까지 만들어져 있어요. 시험용 참가자(지민, 현우, 서연, 도윤…)로 순서를 섞고, 골까지 한 판을 하고, 순위를 볼 수 있어요. "한 판 더"를 누르면 순서를 다시 섞어요.
 설치(`npm install`)나 빌드(`npm run build`) 과정은 없어요.
 
 ```bash

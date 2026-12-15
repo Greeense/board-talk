@@ -1,0 +1,109 @@
+/* 결과 화면: 왼쪽에 1등을 크게, 오른쪽에 2등부터 순위. */
+
+.result {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 48px;
+  padding: 48px;
+}
+.winner {
+  width: 800px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  text-align: center;
+}
+.winner .medal {
+  border-width: 14px;
+}
+.winner h1 {
+  max-width: 100%;
+  margin: 8px 0 0;
+  font-size: 124px;
+  line-height: 1.15;
+  font-weight: 700;
+  word-break: keep-all;
+  text-wrap: balance;
+}
+.again-btn {
+  width: 560px;
+  height: 150px;
+  margin-top: 44px;
+  border-radius: 36px;
+  font-size: 64px;
+  font-weight: 700;
+}
+
+.ranking {
+  flex: 1;
+  min-width: 0;
+  align-self: center; /* 인원이 적으면 흰 칸도 작아진다 */
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 44px 56px 28px;
+  border-radius: 44px;
+  background: #ffffff;
+}
+.ranking h2 {
+  margin: 0 0 12px;
+  font-size: 56px;
+  font-weight: 700;
+}
+.ranking p {
+  margin: 0 0 16px;
+  font-size: 32px;
+  line-height: 1.4;
+  color: var(--muted);
+  word-break: keep-all;
+  text-wrap: balance;
+}
+.ranking ol {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+.ranking li {
+  flex: 0 1 150px; /* 8명이면 들어갈 만큼 줄어든다 */
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  border-top: 3px solid var(--line);
+}
+.rank-num {
+  width: 110px;
+  flex: none;
+  font-size: 56px;
+  color: var(--red);
+}
+.rank-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 54px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rank-left {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 28px;
+}
+.rank-left b {
+  min-width: 200px;
+  font-size: 48px;
+  text-align: right;
+}
+.rank-left small {
+  font-size: 34px;
+  color: var(--muted);
+}

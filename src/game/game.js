@@ -2,8 +2,8 @@
 // 화면(React)도 3D(Three.js)도 전혀 모른다. 방 상태를 받아서 새 방 상태를 돌려주기만 한다.
 // 그래서 브라우저 없이 node로 규칙만 따로 테스트할 수 있다 (tests/game.test.js).
 //
-// 1단계: 차례, 주사위, 말 이동, 골인. 2단계: 칸 효과, 미션·벌칙 카드, 지명, 쉬기.
-// 순서 섞기와 순위(3단계), 방 저장(4단계)은 단계마다 여기에 더한다.
+// 1단계: 차례, 주사위, 말 이동, 골인. 2단계: 칸 효과, 미션·벌칙 카드, 지명, 쉬기. 3단계: 순서 섞기, 순위.
+// 방 만들기와 저장(4단계)은 그때 더한다.
 //
 // 한 차례의 흐름 (phase):
 //   waiting ─rollDice→ moving ─applyCell→ 미션·벌칙칸: cardReady ─dealCards→ cardPicking ─pickCard→ mission 또는 effect
@@ -46,7 +46,7 @@ export function createGame({
     mapId,
     board: board.map((c, i) => ({ index: i, type: c.type, value: c.value ?? null })),
     players: list,
-    order: list.map((p) => p.id), // 진행 순서 (3단계에서 섞는다)
+    order: list.map((p) => p.id), // 진행 순서. 처음에는 참가자 번호 순서이고 startGame이 섞는다
     turnIndex: 0,
     // waiting: 주사위를 기다림 · moving: 굴려서 이동함 · cardReady: 카드 뽑기를 기다림 · cardPicking: 3장 중 고르는 중
     // mission: 미션 이야기 중 · effect: 앞으로·뒤로·쉬기·행동 벌칙을 보여 주는 중 · finished: 누가 골인해서 끝남
@@ -71,6 +71,34 @@ const noCard = {
   missionEndsAt: null, // 미션이 끝나는 시각 (새로고침해도 처음부터 다시 세지 않게 시각으로 둔다)
   effect: null, // { kind: 'forward' | 'back' | 'rest' | 'act', playerId, value, from?, to?, path? }
 };
+
+// 한 판 시작: 진행 순서를 랜덤으로 섞고, 모두 출발 칸에서 쉬는 턴 없이 시작한다.
+// 대기실에 들어올 때, "다시 섞기", "한 판 더" 모두 이 함수를 부른다.
+// 참가자 번호와 지명 번호는 방을 만들 때 정한 그대로이고, 카드는 이번 판에 하나도 안 쓴 상태가 된다.
+export function startGame(room, random = Math.random) {
+  return {
+    ...room,
+    ...noCard,
+    players: room.players.map((p) => ({ ...p, position: 0, skipTurns: 0 })),
+    order: shuffle(room.players.map((p) => p.id), random),
+    turnIndex: 0,
+    phase: 'waiting',
+    lastRoll: null,
+    winnerId: null,
+    used: { mission: [], penalty: [] },
+    skipped: [],
+  };
+}
+
+// 뒤에서부터 한 자리씩, 아직 안 정해진 것 중 하나를 골라 넣는다. 모든 순서가 나올 가능성이 같다.
+function shuffle(list, random) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const k = Math.min(i, Math.floor(random() * (i + 1)));
+    [out[i], out[k]] = [out[k], out[i]];
+  }
+  return out;
+}
 
 export const goalIndex = (room) => room.board.length - 1;
 export const playerById = (room, id) => room.players.find((p) => p.id === id) ?? null;
@@ -213,4 +241,20 @@ export function nextTurn(room, now = Date.now()) {
     break;
   }
   return { ...room, ...noCard, players, turnIndex: idx, phase: 'waiting', skipped };
+}
+
+// 순위: 골까지 남은 칸(left)이 적을수록 앞이다. 골인한 사람은 0칸 남아서 1등이 된다.
+// 남은 칸이 같으면 같은 등수이고, 다음 사람은 그 수만큼 건너뛴다 (1, 2, 2, 4).
+// 말 위치만 보면 되므로 순위를 방에 따로 저장하지 않는다.
+export function rankPlayers(room) {
+  const goal = goalIndex(room);
+  const left = (p) => goal - p.position;
+  return room.players
+    .map((p) => ({
+      playerId: p.id,
+      position: p.position,
+      left: left(p),
+      rank: 1 + room.players.filter((q) => left(q) < left(p)).length,
+    }))
+    .sort((a, b) => a.rank - b.rank);
 }

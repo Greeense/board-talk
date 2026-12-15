@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   createGame, rollDie, rollDice, nextTurn, currentPlayer, goalIndex,
-  applyCell, dealCards, pickCard, missionLeft, playerById,
+  applyCell, dealCards, pickCard, missionLeft, playerById, startGame, rankPlayers,
 } from '../src/game/game.js';
 
 const load = (name) => JSON.parse(readFileSync(new URL('../src/data/' + name, import.meta.url), 'utf8'));
@@ -291,4 +291,85 @@ test('카드까지 넣어 처음부터 끝까지: 언젠가 누가 골에 간다
     assert.equal(room.phase, 'finished');
     assert.equal(playerById(room, room.winnerId).position, 26);
   }
+});
+
+// ---- 3단계: 순서와 순위 ----
+
+test('시작: 순서를 섞어도 모두 한 번씩만 들어 있고, 참가자 번호는 그대로다', () => {
+  for (let n = 2; n <= 8; n++) {
+    const before = game(n);
+    const room = startGame(before);
+    assert.deepEqual([...room.order].sort(), before.players.map((p) => p.id).sort());
+    assert.deepEqual(room.players.map((p) => p.num), Array.from({ length: n }, (_, i) => i + 1));
+    assert.equal(currentPlayer(room).id, room.order[0]);
+    assert.deepEqual(before.order, before.players.map((p) => p.id), '원래 방은 그대로');
+  }
+});
+
+test('순서는 골고루 섞인다 (3명이면 6가지가 비슷하게 나온다)', () => {
+  const seen = {};
+  const base = game(3);
+  for (let i = 0; i < 6000; i++) {
+    const key = startGame(base).order.join();
+    seen[key] = (seen[key] ?? 0) + 1;
+  }
+  assert.equal(Object.keys(seen).length, 6);
+  for (const c of Object.values(seen)) assert.ok(c > 800 && c < 1200, '한 가지가 ' + c + '번');
+});
+
+test('섞인 순서대로 차례가 돈다', () => {
+  let room = { ...startGame(game(4)), order: ['p3', 'p1', 'p4', 'p2'] };
+  const turns = [];
+  for (let i = 0; i < 5; i++) {
+    turns.push(currentPlayer(room).id);
+    room = nextTurn(rollDice(room, always(1)).room);
+  }
+  assert.deepEqual(turns, ['p3', 'p1', 'p4', 'p2', 'p3']);
+});
+
+test('한 판 더: 모두 출발로 돌아가고 쓴 카드도 비우지만, 지명 번호는 그대로다', () => {
+  const base = game(4);
+  const ended = {
+    ...base,
+    players: base.players.map((p, i) => ({ ...p, position: [26, 24, 24, 15][i], skipTurns: i })),
+    phase: 'finished',
+    winnerId: 'p1',
+    used: { mission: [1, 2, 3], penalty: [4] },
+    turnIndex: 2,
+  };
+  const again = startGame(ended);
+  assert.ok(again.players.every((p) => p.position === 0 && p.skipTurns === 0));
+  assert.deepEqual([again.phase, again.winnerId, again.turnIndex], ['waiting', null, 0]);
+  assert.deepEqual(again.used, { mission: [], penalty: [] });
+  assert.deepEqual(again.missionCards, base.missionCards);
+  assert.deepEqual(again.penaltyCards, base.penaltyCards);
+  assert.equal(ended.players[0].position, 26, '원래 방은 그대로');
+});
+
+test('순위: 남은 칸이 적은 순서, 같은 칸이면 같은 등수이고 그만큼 건너뛴다 (1, 2, 2, 4)', () => {
+  const at = (...pos) => {
+    const base = game(pos.length);
+    return rankPlayers({ ...base, players: base.players.map((p, i) => ({ ...p, position: pos[i] })) });
+  };
+  assert.deepEqual(at(26, 24, 24, 15), [
+    { playerId: 'p1', position: 26, left: 0, rank: 1 },
+    { playerId: 'p2', position: 24, left: 2, rank: 2 },
+    { playerId: 'p3', position: 24, left: 2, rank: 2 },
+    { playerId: 'p4', position: 15, left: 11, rank: 4 },
+  ]);
+  assert.deepEqual(at(3, 10, 26, 0).map((r) => [r.playerId, r.rank]), [['p3', 1], ['p2', 2], ['p1', 3], ['p4', 4]]);
+  assert.deepEqual(at(0, 26, 0, 0, 0).map((r) => r.rank), [1, 2, 2, 2, 2]);
+});
+
+test('4명 한 판: 섞고 시작해서 끝까지 가면 골인한 사람만 1등이다', () => {
+  let room = startGame(game(4));
+  for (let i = 0; i < 2000 && room.phase !== 'finished'; i++) {
+    room = rollDice(room).room;
+    if (room.phase === 'moving') room = applyCell(room);
+    if (room.phase === 'cardReady') room = pickCard(dealCards(room), i % 3, 0);
+    if (room.phase !== 'finished') room = nextTurn(room, 60000);
+  }
+  const ranks = rankPlayers(room);
+  assert.deepEqual(ranks.filter((r) => r.rank === 1).map((r) => r.playerId), [room.winnerId]);
+  assert.equal(ranks.length, 4);
 });
