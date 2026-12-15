@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>수다 보드게임</title>
+  <link rel="stylesheet" href="src/styles.css">
+  <!-- React·ReactDOM: 빌드 없이 쓰는 브라우저용 파일 (window.React, window.ReactDOM) -->
+  <script src="vendor/react/react.production.min.js"></script>
+  <script src="vendor/react-dom/react-dom.production.min.js"></script>
+  <!-- import map: 코드에서 'three', 'htm' 이라고 부르면 vendor/ 안의 파일을 쓴다 (인터넷 필요 없음) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/",
+        "htm": "./vendor/htm/htm.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="stage">
+    <p class="load-note">불러오는 중…</p>
+  </div>
+  <script>
+    // 파일을 더블클릭해서 열면(file://) 브라우저가 화면 코드를 막는다. 그때는 웹서버로 여는 방법을 알려 준다.
+    if (location.protocol === 'file:') {
+      document.getElementById('stage').innerHTML =
+        '<div class="load-error"><b>웹서버로 열어 주세요</b>' +
+        '<p>이 폴더에서 <code>python -m http.server 8000</code> 을 실행한 뒤<br>브라우저에서 <code>http://localhost:8000</code> 을 열면 돼요.</p></div>';
+    }
+  </script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

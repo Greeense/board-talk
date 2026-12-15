@@ -3,8 +3,8 @@
 친구들이 한자리에 모였을 때 TV나 모니터 같은 **큰 화면 하나를 다 같이 보며** 하는 웹 파티 보드게임입니다.
 주사위를 굴려 말을 움직이고, 도착한 칸의 주제로 **1분씩 이야기**해요.
 
-> 지금은 기획과 화면 시안까지 끝난 상태이고, 코드는 아직 없습니다.
-> 다음 작업은 개발 1단계 "보드판과 주사위"입니다.
+> 지금은 개발 1단계 "보드판과 주사위"까지 만들어져 있어요. 3D 보드판에서 시험용 참가자로 주사위를 굴려 골까지 갈 수 있어요.
+> 다음 작업은 2단계 "칸 효과와 카드"예요. 켜 보는 방법은 아래 "실행 방법"에 있어요.
 
 ---
 
@@ -169,37 +169,103 @@
 | `nextTurn` | 방 | 다음 차례로 넘긴 방 (쉬는 사람은 1턴 줄이고 건너뜀) |
 | `rankPlayers` | 방 | 순위 목록 (골까지 남은 칸이 적은 순서, 같으면 같은 등수: 1, 2, 2, 4) |
 
+위 표는 다 만들었을 때의 모습이에요. 1단계까지는 `createGame`(방 만들기 전이라 시험용 참가자로 게임 만들기), `rollDice`, `nextTurn`이 있고, 나머지는 단계마다 더해요.
+
+## 사용한 기술과 오픈소스
+
+### 개발 언어
+
+| 언어 | 어디에 썼나요 |
+| --- | --- |
+| JavaScript (ES 모듈) | 게임 규칙(`src/game/`), 화면(`src/pages/`, `src/components/`), 3D 장면(`src/scene/`). 빌드 없이 브라우저가 바로 읽는 모양으로 썼어요 |
+| HTML | `index.html` (첫 페이지, 오픈소스 파일을 이름으로 연결하는 import map) |
+| CSS | `src/styles.css` (버튼, 팝업, 큰 글씨) |
+| JSON | `src/data/` (칸 27개의 종류와 값, 맵의 칸 위치·높이·색) |
+| Markdown | 문서 (README, 기획서, WORKLOG) |
+
+TypeScript와 JSX는 쓰지 않아요. 둘 다 브라우저가 바로 읽지 못해서 변환(빌드)이 필요하기 때문이에요.
+
+### 게임에 들어간 오픈소스 (`vendor/`)
+
+| 이름 | 버전 | 하는 일 | 사용 허가 |
+| --- | --- | --- | --- |
+| [React](https://react.dev) | 18.3.1 | 화면(순서 목록, 버튼, 팝업)을 만드는 도구 | MIT |
+| ReactDOM | 18.3.1 | React로 만든 화면을 브라우저에 그려 줘요 | MIT |
+| [htm](https://github.com/developit/htm) | 3.1.1 | JSX 대신 쓰는 작은 도구. 빌드 없이 React 화면을 JSX와 거의 같은 모양으로 써요 | Apache-2.0 |
+| [Three.js](https://threejs.org) | 0.187.0 | 보드판, 말, 주사위를 진짜 3D로 그려요. 주사위의 둥근 모서리는 Three.js에 같이 들어 있는 `RoundedBoxGeometry`로 만들어요 | MIT |
+
+- 4개 모두 npm 공식 저장소에서 받은 파일을 고치지 않고 그대로 넣었고, 사용 허가 원문(`LICENSE`)도 같이 두었어요. 자세한 내용은 [vendor/README.md](vendor/README.md)에 있어요.
+- MIT와 Apache-2.0은 누구나 무료로 쓸 수 있는 사용 허가예요. 파일 안의 저작권 표시와 `LICENSE`를 지우지 않고 같이 두면 돼요.
+- React는 최신 19가 아니라 18.3.1을 써요. 19부터는 빌드 없이 바로 불러오는 브라우저용 파일이 없어서예요.
+- 외부 주소(CDN)에서 불러오는 것은 하나도 없어요. 그래서 인터넷이 없어도 게임이 돌아가요.
+
+### 브라우저에 원래 있는 기능 (따로 설치 없음)
+
+| 기능 | 하는 일 |
+| --- | --- |
+| WebGL | Three.js가 3D 그림을 그릴 때 써요. 그래픽 기능이 꺼진 브라우저에서는 안내 문구가 나와요 |
+| ES 모듈, import map | 코드 파일을 나눠 두고 서로 불러와요. `three`, `htm`이라는 이름을 `vendor/` 파일에 연결해요 |
+| localStorage | 방과 진행 상황 저장 (4단계에서 만들어요) |
+
+### 글꼴
+
+글꼴 파일은 따로 넣지 않았어요. 컴퓨터에 깔린 글꼴을 `Jua` → `Noto Sans KR` → 맑은 고딕 순서로 찾아 써요. 둘 다 없는 윈도우 컴퓨터에서는 맑은 고딕으로 보여요.
+
+### 개발할 때만 쓰는 도구 (게임에는 안 들어가요)
+
+| 도구 | 하는 일 |
+| --- | --- |
+| Python (3 버전이면 아무거나) | `python -m http.server 8000`으로 내 컴퓨터에서 게임을 열어 보는 간단한 웹서버 |
+| Node.js (이 컴퓨터는 24) | `node --test`로 게임 규칙 시험 (`tests/game.test.js`). Node.js에 원래 들어 있는 시험 기능이라 따로 설치할 게 없어요 |
+| Git, GitHub | 버전 기록과 올리기 ([Greeense/board-talk](https://github.com/Greeense/board-talk)) |
+| Claude 디자인 캔버스 | 화면 시안 (`design/*.dc.html`) |
+| Claude Code, 코덱스 | 코드 작성과 검토 (진행 순서는 아래 "개발 단계") |
+
 ## 폴더 구조
 
-지금 있는 것:
+지금 있는 것 (1단계까지):
 
 ```
 board-talk/
-  README.md          이 파일
-  CLAUDE.md          작업 규칙, 시안 읽는 법, 기획서와 시안이 다른 부분
-  WORKLOG.md         오늘의 작업 메모
+  README.md            이 파일
+  CLAUDE.md            작업 규칙, 시안 읽는 법, 기획서와 시안이 다른 부분
+  WORKLOG.md           오늘의 작업 메모 (지난 날 메모는 WORKLOG_YYYYMMDD.md)
+  index.html           첫 페이지. vendor의 React·Three.js와 src/main.js를 불러옴
+  vendor/              React, ReactDOM, htm, Three.js 파일 (인터넷 없이도 동작)
+  src/
+    main.js            화면 시작점 (참가자 수·그림 품질 읽기, 3D가 되는 기기인지 확인)
+    stage.js           1920×1080 화면을 창 크기에 맞춰 통째로 늘리고 줄임
+    lib.js             React·htm을 한곳에서 꺼내 쓰기
+    styles.css         버튼, 팝업, 큰 글씨
+    pages/Game.js      게임 화면 (순서 목록, 보드판, 버튼, 팝업을 묶음)
+    components/        BoardView(3D 그림판 자리), TurnList(순서 목록),
+                       DicePopup(주사위 창), GoalPopup(골인 팝업)
+    scene/             Three.js 3D 장면: scene(카메라 따라가기·전체보기), board(보드판),
+                       pawn(말과 메달), dice(주사위), looks(색·글자), textures(칸·메달·주사위 면 그림)
+    game/game.js       게임 규칙: 게임 만들기, 주사위, 이동, 다음 차례, 골인 (화면 코드와 분리)
+    data/board.json    칸 27개의 종류와 값
+    data/maps/field.json  들판 길 맵의 칸 위치·높이·색
+    data/players.js    시험용 참가자 8명 (4단계에서 방 만들기에 입력한 이름·사진으로 바뀜)
+  tests/game.test.js   게임 규칙 시험 10개 (`node --test`)
+  test/index.html      시안 단계에서 만든 한 파일짜리 체험 페이지 (실제 게임과 따로)
   docs/
-    기획서.md          개발기획서 원본
-    기획서.pptx        개발기획서 발표 자료
-  design/            화면 시안 9개 (.dc.html)
+    기획서.md            개발기획서 원본
+    기획서.pptx          개발기획서 발표 자료
+  design/              화면 시안 9개 (.dc.html)
+  .claude/launch.json  Claude가 화면을 확인할 때 쓰는 웹서버 설정
 ```
 
-개발하면서 만들 것 (기획서 기준):
+앞으로 더할 것 (기획서 기준):
 
 ```
-  index.html         첫 페이지. vendor의 React·Three.js와 src/main.js를 불러옴
-  vendor/            React, ReactDOM, htm, Three.js 파일 (인터넷 없이도 동작)
-  src/main.js        화면 시작점
-  src/pages/         Home, Lobby, CreateRoom, WaitingRoom, Game, Result
-  src/components/    TurnList, MissionPopup, EffectPopup, CardDrawPopup,
-                     CardPicker, CardSettings, PhotoPicker
-  src/scene/         Three.js 3D 장면: 보드판, 말, 주사위, 카메라(따라가기·전체보기)
-  src/game/game.js   순서 섞기, 주사위, 이동, 칸 효과 (화면 코드와 분리)
-  src/game/storage.js  방 저장, 불러오기, 삭제 (localStorage)
-  src/data/board.json    칸 27개의 종류와 값
-  src/data/maps/         맵마다 칸 위치·높이·배경
-  src/data/missions.json   미션카드 30장
-  src/data/penalties.json  벌칙카드 30장
+  src/components/      CardDrawPopup, CardPicker, MissionPopup, EffectPopup   (2단계)
+  src/data/missions.json    미션카드 30장                                    (2단계)
+  src/data/penalties.json   벌칙카드 30장                                    (2단계)
+  src/pages/           WaitingRoom, Result                                   (3단계)
+  src/pages/           Home, Lobby, CreateRoom                               (4단계)
+  src/components/      CardSettings, PhotoPicker                             (4단계)
+  src/game/storage.js  방 저장, 불러오기, 삭제 (localStorage)                (4단계)
+  src/data/maps/       산 오르기, 판타지 지도 맵                              (5단계)
 ```
 
 ### 화면 시안 (`design/`)
@@ -218,13 +284,13 @@ React로 옮길 때 화면 배치, 색, 크기, 게임 로직을 여기서 가�
 | `Waiting.dc.html` | 대기실 |
 | `Result.dc.html` | 결과 |
 
-방 만들기 시안에는 참가자 사진과 카드 설정 버튼이 아직 없어요 (2026-12-14에 더하기로 함). 로비·방 만들기·대기실·결과 시안은 폰 세로 크기로 그려져 있어요. 들어가는 내용과 흐름은 그대로 쓰고, 배치만 TV 가로 화면에 맞게 다시 잡아요.
+로비·방 만들기·대기실·결과 시안은 폰 세로 크기로 그려져 있어요. 들어가는 내용과 흐름은 그대로 쓰고, 배치만 TV 가로 화면에 맞게 다시 잡아요.
 
 기획서와 시안이 다르면 **시안이 최신**이에요. (예: 칸 수 30칸 → 27칸, 빈칸 없음) 단, 화면 크기와 조작 방식은 큰 화면 결정(2026-12-14)을 따라요.
 
-## 실행 방법 (1단계 이후)
+## 실행 방법
 
-아직 화면 코드를 만들기 전이라 지금은 실행할 수 없어요. 1단계에서 `index.html`을 만들면 아래처럼 실행합니다.
+지금은 1단계(보드판과 주사위)까지 만들어져 있어요. 시험용 참가자(지민, 현우, 서연, 도윤…)로 주사위를 굴려 골까지 갈 수 있어요.
 설치(`npm install`)나 빌드(`npm run build`) 과정은 없어요.
 
 ```bash
@@ -232,6 +298,10 @@ python -m http.server 8000    # board-talk 폴더에서 실행
 ```
 
 그다음 브라우저에서 `http://localhost:8000`을 열면 돼요.
+
+- 참가자 수 바꾸기: `http://localhost:8000/?players=2` (2~8명, 기본 4명)
+- 느린 기기(오래된 TV 브라우저 등): 주소 뒤에 `?quality=low`를 붙이면 그림자를 끄고 화면을 가볍게 그려요
+- 게임 규칙 시험: `node --test` (board-talk 폴더에서. Node.js가 있어야 해요)
 `index.html`을 더블클릭해서 열면 화면 코드 불러오기가 막혀서 안 되니, 꼭 위처럼 간단한 웹서버로 열어 주세요. (VS Code의 Live Server 확장으로 열어도 돼요.)
 
 TV에 띄울 때는 노트북을 TV에 연결하고 브라우저를 전체 화면(F11)으로 열면 돼요. 태블릿 화면을 TV에 그대로 띄워(미러링) 터치로 진행해도 돼요.

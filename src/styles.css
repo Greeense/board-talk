@@ -1,0 +1,344 @@
+/* 수다 보드게임 화면 스타일. 화면 전체를 TV 크기(1920×1080)로 그리고 stage.js가 창에 맞춰 늘리거나 줄인다.
+   2~3m 떨어져서 봐도 읽히게 글씨와 버튼을 크게 한다. 마우스를 올려야 보이는 효과(hover)는 쓰지 않는다. */
+
+:root {
+  --ink: #1f2430;
+  --muted: #5b6475;
+  --line: #e3e7ee;
+  --red: #d9411e;
+  --red-side: #9e2c12;
+  --red-tint: #fff1ec;
+  --red-dark: #b8361a;
+  --page: #eef1f6;
+  --font: 'Jua', 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #c9d0dc;
+  font-family: var(--font);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: var(--page);
+  transform-origin: center center;
+}
+
+.load-note,
+.load-error {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  font-size: 44px;
+  text-align: center;
+  color: var(--muted);
+}
+.load-error b {
+  font-size: 64px;
+  color: var(--ink);
+}
+.load-error code {
+  padding: 4px 14px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--red-dark);
+}
+
+/* 버튼: 손가락으로 누르기 좋게 크게. 누르는 동안만 살짝 들어간다. */
+button {
+  font: inherit;
+  color: inherit;
+  touch-action: manipulation;
+}
+.btn {
+  border: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+.btn:active {
+  transform: translateY(6px);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.btn-red {
+  background: var(--red);
+  color: #ffffff;
+  box-shadow: 0 10px 0 var(--red-side);
+}
+.btn-red:active {
+  box-shadow: 0 4px 0 var(--red-side);
+}
+.btn-white {
+  background: #ffffff;
+  color: var(--ink);
+  border: 3px solid #c9d0dc;
+  box-shadow: 0 8px 0 #c9d0dc;
+}
+.btn-white:active {
+  box-shadow: 0 2px 0 #c9d0dc;
+}
+
+/* 게임 화면 배치: 왼쪽 순서 목록 + 오른쪽 보드판 */
+.game {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 32px;
+  padding: 36px;
+}
+
+.side {
+  width: 420px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.brand-badge {
+  width: 84px;
+  height: 84px;
+  border-radius: 24px;
+  background: var(--red);
+  box-shadow: 0 6px 0 var(--red-side);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.brand b {
+  display: block;
+  font-size: 46px;
+  line-height: 1.1;
+}
+.brand small {
+  font-size: 26px;
+  color: var(--muted);
+}
+
+.turn-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.turn {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 98px;
+  padding: 0 20px;
+  border-radius: 24px;
+  background: #ffffff;
+  border: 3px solid var(--line);
+}
+.turn.is-current {
+  background: var(--red-tint);
+  border-color: var(--red);
+}
+.turn-num {
+  width: 30px;
+  font-size: 32px;
+  color: var(--muted);
+  text-align: center;
+}
+.turn-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.turn-text b {
+  font-size: 36px;
+}
+.turn-text small {
+  font-size: 26px;
+  color: var(--muted);
+}
+.turn.is-current .turn-text small {
+  color: var(--red-dark);
+  font-weight: 700;
+}
+
+/* 참가자 동그라미 (사진이 없으면 말 색 + 첫 글자) */
+.medal {
+  flex: none;
+  border-radius: 50%;
+  border: 4px solid;
+  color: #ffffff;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.85);
+}
+
+/* 보드판 자리: 3D 그림판 위에 버튼을 겹친다 */
+.board-area {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border-radius: 32px;
+  overflow: hidden;
+  background: #dce8f4;
+}
+.board-view,
+.board-view canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.map-btn {
+  position: absolute;
+  top: 28px;
+  right: 28px;
+  height: 84px;
+  padding: 0 36px;
+  border-radius: 24px;
+  font-size: 34px;
+}
+
+.roll-btn {
+  position: absolute;
+  left: 50%;
+  bottom: 44px;
+  transform: translateX(-50%);
+  height: 140px;
+  padding: 0 64px 0 48px;
+  border-radius: 36px;
+}
+.roll-btn:active {
+  transform: translateX(-50%) translateY(6px);
+}
+.roll-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+}
+.roll-text small {
+  font-size: 30px;
+  opacity: 0.92;
+}
+.roll-text b {
+  font-size: 54px;
+}
+
+.toast {
+  position: absolute;
+  top: 36px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 20px 44px;
+  border-radius: 999px;
+  background: rgba(31, 36, 48, 0.88);
+  color: #ffffff;
+  font-size: 42px;
+  white-space: nowrap;
+}
+
+/* 팝업: 화면 전체를 어둡게 하고 가운데에 */
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: rgba(15, 19, 28, 0.72);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  text-align: center;
+  color: #ffffff;
+}
+.dice-head {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+.dice-head h2 {
+  margin: 0;
+  font-size: 76px;
+  font-weight: 700;
+}
+.dice-button {
+  width: 520px;
+  height: 520px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.dice-button:disabled {
+  cursor: default;
+}
+.dice-button canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.dice-hint {
+  margin: 0;
+  min-height: 84px;
+  font-size: 60px;
+}
+.dice-hint.is-result {
+  color: #ffc93c;
+  font-weight: 700;
+}
+
+.goal-title {
+  margin: 10px 0 0;
+  font-size: 120px;
+  font-weight: 700;
+}
+.goal-chip {
+  padding: 12px 34px;
+  border-radius: 999px;
+  background: #ffc93c;
+  color: var(--ink);
+  font-size: 40px;
+  font-weight: 700;
+}
+.goal-again {
+  margin-top: 40px;
+  height: 112px;
+  padding: 0 64px;
+  border-radius: 30px;
+  font-size: 44px;
+}

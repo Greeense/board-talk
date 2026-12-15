@@ -1,0 +1,24 @@
+// 3D 장면의 색과 글자. 값은 시안 design/Main.dc.html 의 look, label 그대로다.
+
+export const FONT = '"Jua", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+
+// 칸 종류별 색: bg 윗면, bd 테두리, fg 글자, num 번호, side 옆면
+export const CELL_LOOK = {
+  start: { bg: '#1F2430', bd: '#3A4358', fg: '#FFFFFF', num: '#C9D0DC', side: '#0C0F16' },
+  goal: { bg: '#FFC93C', bd: '#C99700', fg: '#1F2430', num: '#5B4500', side: '#A67C00' },
+  mission: { bg: '#DCE8FF', bd: '#3B6FE0', fg: '#1D3F99', num: '#1D3F99', side: '#2A55B8' },
+  forward: { bg: '#DDF3E4', bd: '#2E9E5B', fg: '#17663A', num: '#17663A', side: '#217A45' },
+  penalty: { bg: '#FFE3D6', bd: '#E0662E', fg: '#9A3A10', num: '#9A3A10', side: '#B84E1C' },
+};
+
+export function cellLabel(cell) {
+  switch (cell.type) {
+    case 'start': return '출발';
+    case 'goal': return '골인';
+    case 'mission': return '미션';
+    case 'forward': return '앞으로 ' + cell.value;
+    default: return '벌칙';
+  }
+}
+
+export const TURN_RING = '#D9411E';
