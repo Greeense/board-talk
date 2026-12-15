@@ -27,7 +27,7 @@
 
 ```
 차례 시작 (쉬는 중이면 1턴 줄이고 건너뜀)
-  → "주사위 굴리기" 버튼 → 주사위 창에서 주사위 누르기 (1~6)
+  → "주사위 굴리기" 버튼 → 주사위를 손가락이나 마우스로 잡아서 던지기 (1~6, 톡 눌러도 굴러가요)
   → 말이 나온 숫자만큼 한 칸씩 폴짝 이동
   → 도착한 칸은?
       ├ 미션칸  : 미션카드 뽑기 → 주제 팝업 + 60초 이야기 → 다음 사람
@@ -247,14 +247,16 @@ board-talk/
                        EffectPopup(앞으로·뒤로·쉬기·행동 벌칙), GoalPopup(골인 팝업),
                        Brand(왼쪽 위 게임 이름), kinds(미션·벌칙 이름과 색)
     scene/             Three.js 3D 장면: scene(카메라 따라가기·전체보기), board(보드판),
-                       pawn(말과 메달), dice(주사위), looks(색·글자), textures(칸·메달·주사위 면 그림)
+                       pawn(말과 메달), dice(주사위), cup(컵 모양 말, 미리보기용), looks(색·글자), textures(칸·메달·주사위 면 그림)
     game/game.js       게임 규칙: 순서 섞기, 주사위, 이동, 칸 효과, 카드, 지명, 쉬기, 순위 (화면 코드와 분리)
     data/board.json    칸 27개의 종류와 값
     data/missions.json    미션카드 30장
     data/penalties.json   벌칙카드 30장
     data/maps/field.json  들판 길 맵의 칸 위치·높이·색
     data/players.js    시험용 참가자 8명 (4단계에서 방 만들기에 입력한 이름·사진으로 바뀜)
+    data/drinks.js     컵 모양 말의 내용물 8가지
   tests/game.test.js   게임 규칙 시험 29개 (`node --test`)
+  preview/             컵 모양 말 미리보기 화면 (cups.html, 실제 게임과 따로)
   test/index.html      시안 단계에서 만든 한 파일짜리 체험 페이지 (실제 게임과 따로)
   docs/
     기획서.md            개발기획서 원본
@@ -306,6 +308,7 @@ python -m http.server 8000    # board-talk 폴더에서 실행
 - 참가자 수 바꾸기: `http://localhost:8000/?players=2` (2~8명, 기본 4명)
 - 미션 시간 줄이기: `http://localhost:8000/?mission=10` (5~60초, 기본 60초. 빨리 해 볼 때만 써요). 여러 개는 `?players=2&mission=10`처럼 `&`로 이어요
 - 느린 기기(오래된 TV 브라우저 등): 주소 뒤에 `?quality=low`를 붙이면 그림자를 끄고 화면을 가볍게 그려요
+- 컵 모양 말 미리보기: `http://localhost:8000/preview/cups.html` (컵 색과 내용물을 바꿔 보는 화면이에요. 아직 게임에는 넣지 않았어요)
 - 게임 규칙 시험: `node --test` (board-talk 폴더에서. Node.js가 있어야 해요)
 
 `index.html`을 더블클릭해서 열면 화면 코드 불러오기가 막혀서 안 되니, 꼭 위처럼 간단한 웹서버로 열어 주세요. (VS Code의 Live Server 확장으로 열어도 돼요.)

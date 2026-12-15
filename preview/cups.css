@@ -1,0 +1,54 @@
+/* 컵 말 미리보기 화면 (게임과 따로). 게임처럼 1920×1080으로 그리고 창에 맞춰 늘리거나 줄인다. */
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #c9d0dc;
+  color: #1f2430;
+  font-family: 'Jua', 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: #dce8f4;
+  transform-origin: center center;
+}
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+h1 { position: absolute; left: 44px; top: 32px; margin: 0; font-size: 52px; }
+h2 { margin: 0; width: 104px; flex: none; font-size: 30px; color: #5b6475; }
+button { font: inherit; color: inherit; border: none; cursor: pointer; touch-action: manipulation; }
+button:active { transform: translateY(4px); }
+.modes { position: absolute; right: 44px; top: 28px; display: flex; gap: 16px; }
+.modes button { height: 80px; padding: 0 32px; border-radius: 24px; background: #fff; border: 4px solid #c9d0dc; font-size: 32px; }
+.modes button.on { background: #1f2430; border-color: #1f2430; color: #fff; }
+.panel {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: 28px;
+  padding: 24px 32px;
+  border-radius: 36px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.row { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.pick { display: flex; align-items: center; min-width: 0; }
+.pick + .pick h2 { width: 100px; }
+.chips { display: flex; gap: 12px; }
+.chips button { border: 5px solid transparent; }
+.chips button.on { border-color: #1f2430; box-shadow: inset 0 0 0 4px #fff; }
+.round { width: 74px; height: 74px; padding: 0; border-radius: 50%; font-size: 34px; font-weight: 700; }
+#people .round { color: #fff; }
+.drink { height: 84px; padding: 0 22px 0 14px; border-radius: 24px; background: #eef1f6; display: flex; align-items: center; gap: 12px; font-size: 30px; white-space: nowrap; }
+.drink i { width: 44px; height: 44px; border-radius: 50%; border: 3px solid rgba(31, 36, 48, 0.25); }
+#jump { height: 84px; padding: 0 34px; border-radius: 26px; background: #d9411e; color: #fff; font-size: 36px; box-shadow: 0 7px 0 #9e2c12; flex: none; }

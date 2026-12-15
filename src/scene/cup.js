@@ -1,0 +1,297 @@
+// 3D 컵 말: 눈 달린 컵 + 팔다리. 컵 색과 담긴 내용물(drink)을 사람마다 다르게 할 수 있다.
+// 모두 간단한 도형을 코드로 만든다. 움직이지 않는 부분은 한 덩어리로 합쳐서 가볍게 그린다.
+// 돌려주는 모양은 pawn.js의 createPawn과 같고(root, hop, medal, dispose), 팔 들기와 눈 깜빡임이 더 있다.
+import * as THREE from 'three';
+import { medalTexture } from './textures.js';
+
+export const CUP_RADIUS = 0.56; // 컵 가장 넓은 곳의 반지름
+export const CUP_MEDAL_RADIUS = 0.38;
+export const CUP_MEDAL_HEIGHT = 2.42; // 메달 가운데 높이 (컵 머리 위에 떠 있음)
+
+const CUP_BOTTOM = 0.6; // 컵 바닥 높이
+const CUP_HEIGHT = 0.76;
+const CURVE = 0.42; // 바닥에서 이 높이까지 둥글고, 그 위는 곧다
+const FILL = 0.66; // 내용물이 차 있는 높이 (컵 바닥부터)
+const FILL_RADIUS = 0.5;
+const LEAN = -0.14; // 머리를 살짝 뒤로 젖혀서, 위에서 내려다봐도 얼굴이 보이게
+
+const CREAM = '#FFF8EC';
+
+// 컵 바깥면 반지름 (h: 컵 바닥부터의 높이)
+function cupRadius(h) {
+  if (h >= CURVE) return CUP_RADIUS;
+  const u = 1 - h / CURVE;
+  return 0.24 + (CUP_RADIUS - 0.24) * Math.sqrt(Math.max(0, 1 - u * u));
+}
+
+// 도형 하나를 자리에 놓고 색을 칠한다
+function part(geo, color, { at = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1] } = {}) {
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot));
+  geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), q, new THREE.Vector3(...scale)));
+  return { geo, color: new THREE.Color(color) };
+}
+
+// 색칠한 도형 여러 개를 하나로 합친다 (한 번에 그려서 TV·태블릿에서도 가볍게)
+function merge(parts) {
+  const pos = [];
+  const nor = [];
+  const col = [];
+  const idx = [];
+  for (const { geo, color } of parts) {
+    const base = pos.length / 3;
+    const p = geo.attributes.position;
+    const n = geo.attributes.normal;
+    for (let i = 0; i < p.count; i++) {
+      pos.push(p.getX(i), p.getY(i), p.getZ(i));
+      nor.push(n.getX(i), n.getY(i), n.getZ(i));
+      col.push(color.r, color.g, color.b);
+    }
+    if (geo.index) for (const i of geo.index.array) idx.push(base + i);
+    else for (let i = 0; i < p.count; i++) idx.push(base + i);
+    geo.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  out.setIndex(idx);
+  return out;
+}
+
+const sphere = (r, seg = 20) => new THREE.SphereGeometry(r, seg, Math.round(seg * 0.7));
+const disc = (r, seg = 36, start = 0, len = Math.PI * 2) => new THREE.CircleGeometry(r, seg, start, len).rotateX(-Math.PI / 2);
+const tint = (color, to, amount) => new THREE.Color(color).lerp(new THREE.Color(to), amount);
+
+// 컵 벽에 붙는 것(눈, 볼, 입)의 자리. a: 정면에서 옆으로 돌아간 각도, h: 컵 바닥부터의 높이
+function onWall(a, h, out = 0) {
+  const slope = (cupRadius(h + 0.01) - cupRadius(h - 0.01)) / 0.02;
+  const r = cupRadius(h) + out;
+  return { at: [Math.sin(a) * r, h, Math.cos(a) * r], rot: [0, a, 0], tilt: Math.atan(slope) };
+}
+
+function cupParts(color) {
+  const inner = tint(color, '#FFFFFF', 0.72); // 컵 안쪽은 밝은 도자기 색
+  const outer = [new THREE.Vector2(0.001, 0)];
+  for (let i = 0; i <= 12; i++) outer.push(new THREE.Vector2(cupRadius((CURVE * i) / 12), (CURVE * i) / 12));
+  outer.push(new THREE.Vector2(CUP_RADIUS, CUP_HEIGHT - 0.03));
+  const wall = CUP_RADIUS - 0.03;
+  const handle = new THREE.TorusGeometry(0.2, 0.065, 12, 26, Math.PI * 1.3).rotateZ(-Math.PI * 0.65);
+  return [
+    part(new THREE.LatheGeometry(outer, 44), color),
+    part(new THREE.TorusGeometry(wall, 0.03, 10, 44), color, { at: [0, CUP_HEIGHT - 0.03, 0], rot: [Math.PI / 2, 0, 0] }),
+    part(new THREE.LatheGeometry([new THREE.Vector2(wall - 0.025, CUP_HEIGHT - 0.03), new THREE.Vector2(FILL_RADIUS, FILL - 0.04)], 44), inner),
+    part(handle, color, { at: [CUP_RADIUS + 0.06, 0.43, 0] }),
+  ];
+}
+
+function faceParts(color) {
+  const mouth = onWall(0, 0.29, 0.012);
+  const list = [
+    part(new THREE.CircleGeometry(0.085, 24, Math.PI, Math.PI), '#4A1620', { at: mouth.at, rot: [mouth.tilt, 0, 0] }),
+    part(new THREE.CircleGeometry(0.045, 20), '#FF8FA0', { at: [0, mouth.at[1] - 0.05, mouth.at[2] - 0.006], rot: [mouth.tilt, 0, 0], scale: [1, 0.6, 1] }),
+  ];
+  for (const s of [-1, 1]) {
+    const cheek = onWall(s * 0.78, 0.33, 0);
+    list.push(part(sphere(1, 16), tint(color, '#FFB3C0', 0.75), { at: cheek.at, rot: cheek.rot, scale: [0.075, 0.05, 0.02] }));
+  }
+  return list;
+}
+
+// 눈은 깜빡일 수 있게 따로. 가운데 높이가 0이 되게 만든다.
+const EYE_H = 0.5;
+function eyeParts() {
+  const list = [];
+  for (const s of [-1, 1]) {
+    const w = onWall(s * 0.36, EYE_H, 0);
+    const a = s * 0.36;
+    const off = (dx, dy, out) => {
+      const r = cupRadius(EYE_H) + out;
+      return [Math.sin(a) * r + Math.cos(a) * dx, dy, Math.cos(a) * r - Math.sin(a) * dx];
+    };
+    list.push(part(sphere(1, 24), '#FFFFFF', { at: [w.at[0], 0, w.at[2]], rot: w.rot, scale: [0.145, 0.185, 0.05] }));
+    list.push(part(sphere(1, 20), '#15171D', { at: off(-s * 0.015, -0.015, 0.036), rot: w.rot, scale: [0.09, 0.12, 0.03] }));
+    list.push(part(sphere(1, 12), '#FFFFFF', { at: off(-0.03, 0.04, 0.062), rot: w.rot, scale: [0.032, 0.04, 0.012] }));
+    list.push(part(sphere(1, 10), '#FFFFFF', { at: off(0.03, -0.06, 0.06), rot: w.rot, scale: [0.016, 0.02, 0.01] }));
+  }
+  return list;
+}
+
+function bodyParts(color, base) {
+  const list = [part(new THREE.CapsuleGeometry(0.27, 0.16, 8, 28), color, { at: [0, 0.46, 0] })];
+  for (const s of [-1, 1]) {
+    list.push(part(new THREE.CapsuleGeometry(0.105, 0.2, 6, 16), color, { at: [s * 0.165, 0.2, 0], rot: [0, 0, s * 0.16] }));
+    list.push(part(sphere(1, 18), base, { at: [s * 0.2, 0.07, 0.045], scale: [0.135, 0.075, 0.18] }));
+  }
+  return list;
+}
+
+// 팔: 어깨가 원점. 오른쪽(+x)으로 뻗은 모양
+function armParts(color) {
+  return [
+    part(new THREE.CapsuleGeometry(0.078, 0.24, 6, 14), color, { at: [0.17, 0, 0], rot: [0, 0, Math.PI / 2] }),
+    part(sphere(0.105, 16), color, { at: [0.33, 0, 0] }),
+  ];
+}
+
+// 짤주머니로 짠 것 같은 크림: 위로 갈수록 좁아지고, 골이 비틀려 올라간다
+function creamGeometry(radius, height) {
+  const around = 60;
+  const up = 22;
+  const pos = [];
+  const idx = [];
+  for (let j = 0; j <= up; j++) {
+    const t = j / up;
+    const bulge = 1 + 0.1 * Math.sin(t * Math.PI * 5);
+    const r = radius * Math.pow(1 - t, 0.72) * bulge;
+    for (let i = 0; i <= around; i++) {
+      const a = (i / around) * Math.PI * 2;
+      const rr = r * (1 + 0.13 * Math.cos(6 * a + t * 7));
+      pos.push(Math.cos(a) * rr, t * height, Math.sin(a) * rr);
+    }
+  }
+  const row = around + 1;
+  for (let j = 0; j < up; j++) {
+    for (let i = 0; i < around; i++) {
+      const k = j * row + i;
+      idx.push(k, k + row, k + 1, k + 1, k + row, k + row + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+function heartGeometry(size) {
+  const s = new THREE.Shape();
+  s.moveTo(0, -0.9);
+  s.bezierCurveTo(-1.5, 0.1, -0.9, 1.15, 0, 0.45);
+  s.bezierCurveTo(0.9, 1.15, 1.5, 0.1, 0, -0.9);
+  return new THREE.ShapeGeometry(s, 14).rotateX(-Math.PI / 2).scale(size, 1, size);
+}
+
+// 내용물. 원점은 내용물 윗면의 가운데. 앞쪽(+z)이 화면에서 아래다.
+const FILLINGS = {
+  coffee: () => [
+    part(disc(FILL_RADIUS), '#9A6436'),
+    part(disc(FILL_RADIUS * 0.88), '#3F2213', { at: [0, 0.004, 0] }),
+    part(new THREE.RingGeometry(0.12, 0.16, 30, 1, 0.4, 4.4).rotateX(-Math.PI / 2), '#9A6436', { at: [0.04, 0.008, 0.02] }),
+  ],
+  latte: () => [
+    part(disc(FILL_RADIUS), '#B98552'),
+    part(heartGeometry(0.3), CREAM, { at: [0, 0.006, 0.03] }),
+  ],
+  cream: () => [
+    part(disc(FILL_RADIUS), CREAM),
+    part(creamGeometry(0.47, 0.5), CREAM),
+    part(sphere(0.095, 18), '#D7263D', { at: [0, 0.5, 0] }),
+    part(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 6), '#4E7A2E', { at: [0.03, 0.64, 0], rot: [0, 0, -0.35] }),
+  ],
+  greentea: () => [
+    part(disc(FILL_RADIUS), '#9DBE4B'),
+    part(disc(FILL_RADIUS * 0.86), '#B5D166', { at: [0, 0.004, 0] }),
+    part(sphere(1, 16), '#2F7D3A', { at: [0.08, 0.03, 0.1], rot: [0, 0.7, 0.12], scale: [0.2, 0.025, 0.09] }),
+    part(sphere(1, 16), '#3F9448', { at: [-0.1, 0.035, 0], rot: [0, -0.6, -0.1], scale: [0.17, 0.025, 0.075] }),
+  ],
+  blacktea: () => {
+    const tilt = { rot: [0.16, 0, 0.1] };
+    const lift = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...tilt.rot)).setPosition(0.04, 0.07, 0.05);
+    const lemon = [
+      part(new THREE.CylinderGeometry(0.29, 0.29, 0.06, 36), '#F6C51F'),
+      part(disc(0.25), '#FFF6C9', { at: [0, 0.033, 0] }),
+    ];
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      lemon.push(part(disc(0.2, 6, a + 0.09, Math.PI / 4 - 0.18), '#FFDD4A', { at: [Math.cos(a + Math.PI / 8) * 0.025, 0.037, -Math.sin(a + Math.PI / 8) * 0.025] }));
+    }
+    lemon.forEach((x) => x.geo.applyMatrix4(lift));
+    return [part(disc(FILL_RADIUS), '#A23C16'), ...lemon];
+  },
+  orange: () => {
+    const list = [part(disc(FILL_RADIUS), '#FF9A1F'), part(disc(FILL_RADIUS * 0.84), '#FFAE3D', { at: [0, 0.004, 0] })];
+    // 줄무늬 빨대: 왼쪽 뒤로 기울어짐
+    const lean = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.2, 0, 0.42)).setPosition(-0.08, -0.05, -0.06);
+    for (let k = 0; k < 8; k++) {
+      const s = part(new THREE.CylinderGeometry(0.045, 0.045, 0.1, 14), k % 2 ? '#E5383B' : '#FFFFFF', { at: [0, 0.05 + k * 0.1, 0] });
+      s.geo.applyMatrix4(lean);
+      list.push(s);
+    }
+    return list;
+  },
+  strawberry: () => [
+    part(disc(FILL_RADIUS), '#F7A9BC'),
+    part(sphere(1, 20), '#E0263F', { at: [0.02, 0.1, 0.05], scale: [0.17, 0.2, 0.17] }),
+    ...[0, 1, 2, 3, 4].map((k) => {
+      const a = (k / 5) * Math.PI * 2;
+      return part(sphere(1, 10), '#3F9448', { at: [0.02 + Math.cos(a) * 0.08, 0.285, 0.05 + Math.sin(a) * 0.08], rot: [0, -a, -0.35], scale: [0.09, 0.016, 0.035] });
+    }),
+  ],
+  cocoa: () => [
+    part(disc(FILL_RADIUS), '#8A5536'),
+    part(disc(FILL_RADIUS * 0.9), '#5E3320', { at: [0, 0.004, 0] }),
+    ...[[-0.17, 0.08, 0.3], [0.15, 0.15, -0.4], [0.03, -0.17, 0.9]].map(([x, z, r]) =>
+      part(new THREE.CapsuleGeometry(0.095, 0.05, 5, 16), CREAM, { at: [x, 0.06, z], rot: [Math.PI / 2, 0, r] })),
+  ],
+};
+
+// player: { color, base, initial, photo, drink }
+export function createCupPawn(player, renderer) {
+  const keep = [];
+  const own = (x) => (keep.push(x), x);
+  const root = new THREE.Group(); // 칸 위 위치 (장면이 옮김)
+  const hop = new THREE.Group(); // 점프 높이와 눌림
+  root.add(hop);
+  const mat = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0 }));
+  const mesh = (geo) => {
+    const m = new THREE.Mesh(own(geo), mat);
+    m.castShadow = true;
+    return m;
+  };
+
+  // 머리(컵): 살짝 뒤로 젖힌 자리
+  const headAt = new THREE.Matrix4().makeRotationX(LEAN).setPosition(0, CUP_BOTTOM, 0);
+  const filling = (FILLINGS[player.drink] ?? FILLINGS.coffee)();
+  filling.forEach((x) => x.geo.translate(0, FILL, 0));
+  const head = [...cupParts(player.color), ...faceParts(player.color), ...filling];
+  head.forEach((x) => x.geo.applyMatrix4(headAt));
+  hop.add(mesh(merge([...head, ...bodyParts(player.color, player.base)])));
+
+  const eyes = new THREE.Group();
+  eyes.position.set(0, EYE_H, 0).applyMatrix4(headAt);
+  eyes.rotation.x = LEAN;
+  const eyeMesh = mesh(merge(eyeParts()));
+  eyeMesh.castShadow = false;
+  eyes.add(eyeMesh);
+  hop.add(eyes);
+
+  // 팔 두 개: 어깨에서 돌린다
+  const arms = [1, -1].map((s) => {
+    const arm = mesh(merge(armParts(player.color)));
+    const shoulder = new THREE.Group();
+    shoulder.position.set(s * 0.22, 0.52, 0.02);
+    shoulder.rotation.y = s > 0 ? 0 : Math.PI;
+    shoulder.add(arm);
+    hop.add(shoulder);
+    return arm;
+  });
+  const raiseArms = (a) => arms.forEach((arm) => (arm.rotation.z = -0.22 + a * 1.15)); // a: 0 내림 ~ 1 번쩍
+  raiseArms(0);
+  const blink = (a) => eyes.scale.set(1, 1 - 0.92 * a, 1); // a: 0 뜸 ~ 1 감음
+
+  // 메달: 사진이나 이름 첫 글자. 컵 머리 위에 떠 있다.
+  const medal = new THREE.Group();
+  medal.position.y = CUP_MEDAL_HEIGHT;
+  const rimMat = own(new THREE.MeshStandardMaterial({ color: player.base, roughness: 0.5 }));
+  const rim = new THREE.Mesh(own(new THREE.CylinderGeometry(CUP_MEDAL_RADIUS, CUP_MEDAL_RADIUS, 0.11, 40).rotateX(Math.PI / 2)), rimMat);
+  rim.castShadow = true;
+  const face = new THREE.Mesh(
+    own(new THREE.CircleGeometry(CUP_MEDAL_RADIUS * 0.91, 40)),
+    own(new THREE.MeshBasicMaterial({ map: own(medalTexture(player, renderer)) })),
+  );
+  face.position.z = 0.058;
+  medal.add(rim, face);
+  hop.add(medal);
+
+  return { root, hop, medal, raiseArms, blink, dispose: () => keep.forEach((x) => x.dispose()) };
+}
