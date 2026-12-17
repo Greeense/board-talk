@@ -155,6 +155,7 @@
 - **3D는 Three.js:** Three.js 파일도 `vendor/three/`에 넣고 `index.html`의 import map으로 불러와요. 게임 화면의 보드판 자리에만 3D 그림판을 두고, 순서 목록·버튼·팝업은 React로 그 위에 겹쳐요. 3D 장면은 `game.js`가 정한 상태를 그리기만 해요. 주사위 숫자도 `game.js`가 정하고, 3D 주사위는 그 숫자에서 멈추게 굴러가요. 화면 따라가기와 맵 전체보기는 3D 카메라를 옮겨서 만들어요.
 - **규칙과 화면 분리:** `game.js`는 React를 전혀 몰라요. 그래서 화면 없이 규칙만 따로 테스트할 수 있어요.
 - **저장 위치:** localStorage의 `board-talk:rooms` 한 곳에 방 목록을 저장해요. 그 기기, 그 브라우저에만 남아요. 저장할 자리가 꽉 차면 화면 위에 알려 주고, 게임은 계속할 수 있어요.
+- **게임 기록:** 주사위, 이동, 카드, 골인, 오류가 시각과 함께 이 기기에 남아요. "저장된 방" 화면의 "게임 기록 받기"로 글 파일을 받을 수 있어요. 자세한 내용은 [logs/README.md](logs/README.md)에 있어요.
 - **저장하는 때:** 게임 상태가 바뀔 때마다 (주사위를 던진 순간, 카드를 고른 순간 등) 바로 저장해요. 그래서 말이 움직이는 중에 꺼져도 나온 숫자 그대로 이어져요.
 - **참가자 사진:** 200×200으로 줄여서 방 안에 같이 저장해요. 서버로 보내지 않고, 방을 지우면 같이 지워져요.
 - **미션 타이머:** "끝나는 시각"을 저장해 두고 화면이 남은 초를 계산해요. 새로고침해도 타이머가 처음부터 다시 시작되지 않아요.
@@ -235,7 +236,10 @@ TypeScript와 JSX는 쓰지 않아요. 둘 다 브라우저가 바로 읽지 못
 cheer-cup/
   README.md            이 파일
   CLAUDE.md            작업 규칙, 시안 읽는 법, 기획서와 시안이 다른 부분
-  WORKLOG.md           오늘의 작업 메모 (지난 날 메모는 WORKLOG_YYYYMMDD.md)
+  logs/                기록 모음 (logs/README.md에 설명)
+    worklog/           작업 기록: WORKLOG.md(오늘), WORKLOG_YYYYMMDD.md(지난 날)
+    system/CHANGES.md  시스템 변경 기록: 규칙과 기능이 언제, 무엇이, 왜 바뀌었는지
+    play/              게임에서 받은 게임 기록 파일 (참가자 이름이 있어서 GitHub에는 안 올림)
   index.html           첫 페이지. vendor의 React·Three.js와 src/main.js를 불러옴
   vendor/              React, ReactDOM, htm, Three.js 파일 (인터넷 없이도 동작)
   src/
@@ -243,6 +247,7 @@ cheer-cup/
     stage.js           1920×1080 화면을 창 크기에 맞춰 통째로 늘리고 줄임
     lib.js             React·htm을 한곳에서 꺼내 쓰기
     photo.js           참가자 사진을 200×200으로 줄이기
+    saveFile.js        글을 파일로 받기 (게임 기록)
     styles/            base.css(색·글꼴·화면 틀·버튼), game.css(게임 화면),
                        popup.css(주사위 창·미션·효과·골인), cards.css(카드 뽑기),
                        home.css(홈), lobby.css(저장된 방), create.css(방 만들기),
@@ -263,6 +268,7 @@ cheer-cup/
                        light(조명·그림자), home(홈 화면 보드 조각), cupView(컵 고르기 그림)
     game/game.js       게임 규칙: 순서 섞기, 주사위, 이동, 칸 효과, 카드, 지명, 쉬기, 순위 (화면 코드와 분리)
     game/storage.js    방 만들기, 저장, 불러오기, 지우기 (localStorage)
+    game/log.js        게임 중 자동 기록: 주사위, 이동, 카드, 골인, 오류
     game/password.js   비밀번호를 알아볼 수 없는 값으로 바꾸고 맞는지 보기
     data/board.json    칸 27개의 종류와 값
     data/missions.json    미션카드 30장
@@ -271,7 +277,8 @@ cheer-cup/
     data/maps.js       고를 수 있는 맵 목록 (산 오르기·판타지 지도는 "곧 나와요")
     data/players.js    컵 색 8가지, 처음에 정해 주는 컵, 시험용 참가자
     data/drinks.js     컵 캐릭터 말의 내용물 8가지
-  tests/               시험 41개 (`node --test`): game.test.js(규칙 29개), rooms.test.js(방·저장·비밀번호 12개)
+  tests/               시험 49개 (`node --test`): game.test.js(규칙 29개), rooms.test.js(방·저장·비밀번호 12개),
+                       log.test.js(게임 기록 8개)
   preview/             컵 캐릭터 말 미리보기 화면 (cups.html, 실제 게임과 따로)
   test/index.html      시안 단계에서 만든 한 파일짜리 체험 페이지 (실제 게임과 따로)
   docs/
@@ -343,7 +350,7 @@ TV에 띄울 때는 노트북을 TV에 연결하고 브라우저를 전체 화�
 | 5. 다듬기와 배포 | 산 오르기·판타지 지도 맵 추가, 효과음, 멀리서 보기 점검(큰 글씨), 터치 조작 점검, 정적 사이트 배포 (폰 세로 화면은 그 뒤에) | 친구 모임에서 TV에 띄워 실제로 한 판 해 본다 |
 
 진행 방식: **계획 → 승은 승인 → 실행(코덱스 또는 Claude) → 검토 → 다음 계획 승인 요청**.
-단계별 작업은 `WORKLOG.md`에 나눠 적어요.
+단계별 작업은 `logs/worklog/WORKLOG.md`에 나눠 적고, 규칙과 기능이 바뀐 것은 `logs/system/CHANGES.md`에 적어요.
 
 ## 아직 정할 것
 

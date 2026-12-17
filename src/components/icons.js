@@ -13,6 +13,7 @@ export const PlusIcon = ({ size }) => html`<${Icon} size=${size} width=${2.6}><p
 export const LockIcon = ({ size }) => html`<${Icon} size=${size}><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path><//>`;
 export const TrashIcon = ({ size }) => html`<${Icon} size=${size}><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"></path><//>`;
 export const CameraIcon = ({ size }) => html`<${Icon} size=${size}><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle><//>`;
+export const DownloadIcon = ({ size }) => html`<${Icon} size=${size}><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"></path><//>`;
 export const HomeIcon = ({ size }) => html`<${Icon} size=${size}><path d="M4 11l8-7 8 7M6.5 9.5V20h11V9.5"></path><//>`;
 
 // 창 오른쪽 위 X

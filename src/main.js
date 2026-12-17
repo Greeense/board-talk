@@ -6,10 +6,11 @@
 //   ?mission=5 ~ 60  미션 시간(초). 기본 60초, 빨리 해 볼 때만 줄인다
 //   ?quality=low     느린 기기용 (그림자 끄고 해상도 낮춤)
 //   #debug           window.boardTalk 로 상태를 볼 수 있음
-import { html, ReactDOM, useState } from './lib.js';
+import { html, ReactDOM, useRef, useState } from './lib.js';
 import { mountStage } from './stage.js';
 import { startGame, beginGame, roomStatus, MISSION_SECONDS } from './game/game.js';
 import { createRoom, loadRooms, saveRoom, deleteRoom, rememberOpen, openRoomId } from './game/storage.js';
+import { addLog, clearLog, dropRoomLog, logRoom } from './game/log.js';
 import { Home } from './pages/Home.js';
 import { Lobby } from './pages/Lobby.js';
 import { CreateRoom, newDraft } from './pages/CreateRoom.js';
@@ -68,13 +69,25 @@ function App({ cells, cards, maps }) {
   const [rooms, setRooms] = useState(loadRooms);
   const [unsaved, setUnsaved] = useState(false);
 
-  // 방이 바뀔 때마다 저장한다. 시험용 방(id 없음)은 저장하지 않는다.
+  const lastRef = useRef(room); // 마지막으로 본 방. 다음에 바뀐 방과 견주어 무슨 일이 있었는지 기록한다
+
+  // 방이 바뀔 때마다 저장하고 기록한다. 시험용 방(id 없음)은 저장도 기록도 하지 않는다.
+  // 저장할 자리가 꽉 찼으면 방이 먼저다: 게임 기록을 지우고 다시 저장해 본다.
   const keep = (next) => {
-    if (next.id) setUnsaved(!saveRoom(next));
+    if (!next.id) return next;
+    let saved = saveRoom(next);
+    if (!saved) {
+      clearLog();
+      saved = saveRoom(next);
+    }
+    setUnsaved(!saved);
+    if (saved) logRoom(lastRef.current, next);
+    lastRef.current = next;
     return next;
   };
   const open = (next) => {
     rememberOpen(next.id);
+    lastRef.current = next;
     setView({ page: pageOf(next), room: next });
   };
   const leave = (to) => {
@@ -98,9 +111,13 @@ function App({ cells, cards, maps }) {
     home: () => html`<${Home} map=${maps.field} cells=${cells} savedCount=${rooms.length} quality=${quality} onNew=${() => leave('create')} onContinue=${() => leave('lobby')} />`,
     lobby: () => html`<${Lobby}
       rooms=${rooms}
-      onOpen=${open}
+      onOpen=${(r) => {
+        addLog(r.id, [['방', '"' + r.title + '" 이어서 열기']]);
+        open(r);
+      }}
       onDelete=${(r) => {
         deleteRoom(r.id);
+        dropRoomLog(r.id);
         setRooms(loadRooms());
       }}
       onNew=${() => leave('create')}
@@ -116,7 +133,10 @@ function App({ cells, cards, maps }) {
       debug=${debug}
       onSave=${keep}
       onFinish=${open}
-      onExit=${goHome}
+      onExit=${() => {
+        if (room.id) addLog(room.id, [['방', '홈으로 나감']]);
+        goHome();
+      }}
     />`,
     result: () => html`<${Result} room=${room} onAgain=${shuffle} onExit=${goHome} />`,
   };
@@ -127,7 +147,18 @@ function App({ cells, cards, maps }) {
   `;
 }
 
+// 오류도 기록한다. 화면을 그릴 때마다 같은 오류가 나면 기록이 넘치므로, 같은 오류는 한 번만 적는다.
+const seenErrors = new Set();
+function logError(text) {
+  if (seenErrors.has(text)) return;
+  seenErrors.add(text);
+  addLog(openRoomId(), [['오류', text]]);
+}
+window.addEventListener('error', (e) => logError(e.message + ' (' + (e.filename ?? '').split('/').pop() + ':' + e.lineno + ')'));
+window.addEventListener('unhandledrejection', (e) => logError(String(e.reason?.stack ?? e.reason).split('\n').slice(0, 2).join(' ')));
+
 function showError(stage, text) {
+  logError(text);
   stage.innerHTML = '';
   const p = document.createElement('p');
   p.className = 'load-error';
@@ -135,6 +166,7 @@ function showError(stage, text) {
   stage.appendChild(p);
 }
 
+addLog(openRoomId(), [['켬', '화면 ' + innerWidth + '×' + innerHeight + (openRoomId() ? ', 하던 방으로 돌아옴' : '') + ', ' + navigator.userAgent]]);
 const stage = document.getElementById('stage');
 mountStage(stage);
 if (!hasWebGL()) {

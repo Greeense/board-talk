@@ -1,0 +1,138 @@
+// 게임 기록 테스트. 실행: node --test (프로젝트 폴더에서)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { startGame, beginGame, rollDice, applyCell, dealCards, pickCard, nextTurn } from '../src/game/game.js';
+import { createRoom } from '../src/game/storage.js';
+import { addLog, clearLog, describe, dropRoomLog, loadLog, logFileName, logRoom, logText, MAX_LINES } from '../src/game/log.js';
+
+const load = (name) => JSON.parse(readFileSync(new URL('../src/data/' + name, import.meta.url), 'utf8'));
+const board = load('board.json').cells;
+const missions = load('missions.json').cards;
+const penalties = load('penalties.json').cards;
+const NAMES = ['현우', '서연', '도윤'];
+const make = () => createRoom({ title: '토요일 밤', password: '1234', players: NAMES.map((name) => ({ name, photo: 'data:사진' })), board, missions, penalties });
+const face = (n) => () => (n - 1) / 6 + 0.01; // 주사위 숫자 정하기
+// 순서를 현우 → 서연 → 도윤으로, 지명 번호를 2번으로 맞춘 시작한 방
+function ready() {
+  const room = make();
+  const fix = (cards) => cards.map((c) => ({ ...c, target: c.target && 2 }));
+  return beginGame({ ...room, order: room.players.map((p) => p.id), missionCards: fix(room.missionCards), penaltyCards: fix(room.penaltyCards) });
+}
+const place = (room, i, position) => ({ ...room, players: room.players.map((p, k) => (k === i ? { ...p, position } : p)) });
+const choose = (room, id) => pickCard({ ...dealCards(room), cardChoices: [id, id + 1, id + 2] }, 0, 0);
+
+function fakeStore(limit = Infinity) {
+  const map = new Map();
+  return {
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => {
+      if (v.length > limit) throw new Error('QuotaExceededError');
+      map.set(k, v);
+    },
+    removeItem: (k) => map.delete(k),
+  };
+}
+
+test('방 만들기, 다시 섞기, 시작, 한 판 더', () => {
+  const room = make();
+  assert.deepEqual(describe(null, room)[0], ['방', '"토요일 밤" 만듦 (3명, 맵 field)']);
+  assert.match(describe(null, room)[1][1], /^\S+ → \S+ → \S+$/);
+  assert.match(describe(room, startGame(room))[0][1], /^다시 섞음\. \S+ → /);
+  const on = ready();
+  assert.deepEqual(describe({ ...on, started: false }, on), [['시작', '게임 시작. 첫 차례: 현우']]);
+  assert.match(describe({ ...on, phase: 'finished' }, startGame(on))[0][1], /^한 판 더\. \S+ → /);
+});
+
+test('주사위 → 미션칸 → 카드 펼침 → 지명 미션 → 다음 차례', () => {
+  const a = ready();
+  const b = rollDice(a, face(2)).room;
+  assert.deepEqual(describe(a, b), [['주사위', '현우 2 (출발 → 2번 칸)']]);
+  const c = applyCell(b);
+  assert.deepEqual(describe(b, c), [['칸', '현우 미션칸 도착']]);
+  const d = { ...dealCards(c), cardChoices: [30, 1, 2] };
+  assert.deepEqual(describe(c, d), [['카드', '미션카드 3장 펼침 (30번, 1번, 2번). 남은 카드 30장']]);
+  const e = pickCard(d, 0, 0);
+  assert.deepEqual(describe(d, e), [['카드', '현우 미션카드 30번 뽑음: 나만 아는 맛집 하나 소개하기 → 2번 참가자 서연']]);
+  assert.deepEqual(describe(e, nextTurn(e, 60000)), [['차례', '서연']]);
+});
+
+test('앞으로칸, 뒤로 벌칙, 쉬기 벌칙과 건너뛰기', () => {
+  const a = rollDice(ready(), face(3)).room;
+  assert.deepEqual(describe(a, applyCell(a)), [['이동', '현우 앞으로 3칸 (3번 칸 → 6번 칸)']]);
+
+  const at5 = applyCell(rollDice(ready(), face(5)).room);
+  const back = choose(at5, 1); // 1번 벌칙: 2칸 뒤로
+  assert.deepEqual(describe(at5, back), [['카드', '현우 벌칙카드 1번 뽑음: 2칸 뒤로'], ['이동', '현우 뒤로 2칸 (5번 칸 → 3번 칸)']]);
+
+  const restCard = penalties.find((c) => c.effect === 'rest' && !c.named);
+  const rest = choose(at5, restCard.id);
+  assert.deepEqual(describe(at5, rest)[1], ['쉬기', '현우 ' + restCard.value + '턴 쉬기']);
+  const before = { ...nextTurn(rest), turnIndex: 2, phase: 'effect' };
+  assert.deepEqual(describe(before, nextTurn(before)).map((l) => l[0]), ['쉬기', '차례']);
+});
+
+test('골인: 주사위로도, 앞으로칸으로도 순위까지 적는다', () => {
+  const a = place(ready(), 0, 24);
+  const won = rollDice(a, face(6)).room;
+  assert.deepEqual(describe(a, won), [
+    ['주사위', '현우 6 (24번 칸 → 골)'],
+    ['골인', '현우 1등. 순위: 1등 현우(0칸 남음), 2등 서연(26칸 남음), 2등 도윤(26칸 남음)'],
+  ]);
+  const b = rollDice(place(ready(), 0, 21), face(1)).room; // 22번: 앞으로 5칸
+  assert.deepEqual(describe(b, applyCell(b)).map((l) => l[0]), ['이동', '골인']);
+});
+
+test('끝까지 아무렇게나 해도 일마다 한 줄 이상 남고, 사진과 비밀번호는 적지 않는다', () => {
+  for (let n = 0; n < 50; n++) {
+    const store = fakeStore();
+    let room = make();
+    logRoom(null, room, store);
+    const go = (next) => {
+      const count = loadLog(store).length;
+      assert.ok(logRoom(room, next, store));
+      assert.ok(loadLog(store).length > count, next.phase);
+      room = next;
+    };
+    go(beginGame(room));
+    while (room.phase !== 'finished') {
+      if (room.phase === 'waiting') go(rollDice(room).room);
+      else if (room.phase === 'moving') go(applyCell(room));
+      else if (room.phase === 'cardReady') go(dealCards(room));
+      else if (room.phase === 'cardPicking') go(pickCard(room, 1, 0));
+      else go(nextTurn(room, 1e9));
+    }
+    const text = logText(store);
+    assert.ok(!/undefined|null|NaN|data:|1234/.test(text.split('\n').slice(3).join('\n').replace(/^\S+ \S+/gm, '')), text);
+    assert.ok(!text.includes(room.passwordHash));
+  }
+});
+
+test('쌓기: 오래된 것부터 버리고, 방을 지우면 그 방 기록만 지운다', () => {
+  const store = fakeStore();
+  addLog(null, [['켬', '화면']], store, 1);
+  addLog('a', [['차례', '현우'], ['차례', '서연']], store, 2);
+  addLog('b', [['차례', '도윤']], store, 3);
+  dropRoomLog('a', store);
+  assert.deepEqual(loadLog(store), [[1, null, '켬', '화면'], [3, 'b', '차례', '도윤']]);
+  addLog('b', Array.from({ length: MAX_LINES }, (_, i) => ['차례', '' + i]), store, 4);
+  assert.equal(loadLog(store).length, MAX_LINES);
+  assert.equal(loadLog(store)[0][3], '0');
+  clearLog(store);
+  assert.deepEqual(loadLog(store), []);
+});
+
+test('저장할 자리가 없거나 기록이 깨져도 게임을 막지 않는다', () => {
+  assert.equal(addLog('a', [['차례', '현우']], fakeStore(5)), false);
+  const broken = { getItem: () => '{깨짐', setItem() {}, removeItem() {} };
+  assert.deepEqual(loadLog(broken), []);
+  assert.equal(logRoom(null, { id: 'x' }, fakeStore()), false); // 망가진 방
+});
+
+test('파일 글과 이름', () => {
+  const store = fakeStore();
+  addLog('a', [['차례', '현우']], store, new Date(2026, 11, 17, 9, 5, 3).getTime());
+  const now = new Date(2026, 11, 17, 21, 30, 0);
+  assert.equal(logText(store, now), 'Cheer Cup! 게임 기록\n받은 때: 2026-12-17 21:30:00\n\n2026-12-17 09:05:03 [차례] 현우\n');
+  assert.equal(logFileName(now), 'play_20261217_213000.txt');
+});
