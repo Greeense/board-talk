@@ -1,9 +1,9 @@
-# Cheer Cup! (board-talk)
+# Cheer Cup! (cheer-cup)
 
 친구들이 한자리에 모였을 때 TV나 모니터 같은 **큰 화면 하나를 다 같이 보며** 하는 웹 파티 보드게임입니다.
 주사위를 굴려 말을 움직이고, 도착한 칸의 **미션**을 해요. 지금 들어 있는 미션은 1분 동안 이야기하는 주제예요.
 
-이름은 건배(Cheers)와 컵(Cup)을 합친 말이에요. 게임 말이 컵 캐릭터거든요. (2026-12-17에 "수다 보드게임"에서 바꿨어요. 주소와 폴더 이름은 `board-talk` 그대로예요.)
+이름은 건배(Cheers)와 컵(Cup)을 합친 말이에요. 게임 말이 컵 캐릭터거든요. (2026-12-17에 "수다 보드게임"에서 바꿨어요. 저장소 이름도 `board-talk`에서 `cheer-cup`으로 바꿨어요.)
 
 > 지금은 개발 4단계 "방과 저장"까지 만들어져 있어요. 홈에서 방을 만들고, 골까지 한 판을 하고, 껐다 켜도 이어서 할 수 있어요.
 > 다음 작업은 5단계 "다듬기와 배포"예요. 켜 보는 방법은 아래 "실행 방법"에 있어요.
@@ -223,7 +223,7 @@ TypeScript와 JSX는 쓰지 않아요. 둘 다 브라우저가 바로 읽지 못
 | --- | --- |
 | Python (3 버전이면 아무거나) | `python -m http.server 8000`으로 내 컴퓨터에서 게임을 열어 보는 간단한 웹서버 |
 | Node.js (이 컴퓨터는 24) | `node --test`로 게임 규칙과 저장 시험 (`tests/`). Node.js에 원래 들어 있는 시험 기능이라 따로 설치할 게 없어요 |
-| Git, GitHub | 버전 기록과 올리기 ([Greeense/board-talk](https://github.com/Greeense/board-talk)) |
+| Git, GitHub | 버전 기록과 올리기 ([Greeense/cheer-cup](https://github.com/Greeense/cheer-cup)) |
 | Claude 디자인 캔버스 | 화면 시안 (`design/*.dc.html`) |
 | Claude Code, 코덱스 | 코드 작성과 검토 (진행 순서는 아래 "개발 단계") |
 
@@ -232,7 +232,7 @@ TypeScript와 JSX는 쓰지 않아요. 둘 다 브라우저가 바로 읽지 못
 지금 있는 것 (4단계까지):
 
 ```
-board-talk/
+cheer-cup/
   README.md            이 파일
   CLAUDE.md            작업 규칙, 시안 읽는 법, 기획서와 시안이 다른 부분
   WORKLOG.md           오늘의 작업 메모 (지난 날 메모는 WORKLOG_YYYYMMDD.md)
@@ -313,7 +313,7 @@ React로 옮길 때 화면 배치, 색, 크기, 게임 로직을 여기서 가�
 설치(`npm install`)나 빌드(`npm run build`) 과정은 없어요.
 
 ```bash
-python -m http.server 8000    # board-talk 폴더에서 실행
+python -m http.server 8000    # 이 폴더에서 실행
 ```
 
 그다음 브라우저에서 `http://localhost:8000`을 열면 돼요.
@@ -322,7 +322,7 @@ python -m http.server 8000    # board-talk 폴더에서 실행
 - 미션 시간 줄이기: `http://localhost:8000/?mission=10` (5~60초, 기본 60초. 빨리 해 볼 때만 써요). 여러 개는 `?players=2&mission=10`처럼 `&`로 이어요
 - 느린 기기(오래된 TV 브라우저 등): 주소 뒤에 `?quality=low`를 붙이면 그림자를 끄고 화면을 가볍게 그려요
 - 컵 캐릭터 말 미리보기: `http://localhost:8000/preview/cups.html` (컵 색과 내용물을 바꿔 보는 화면이에요)
-- 게임 규칙 시험: `node --test` (board-talk 폴더에서. Node.js가 있어야 해요)
+- 게임 규칙 시험: `node --test` (이 폴더에서. Node.js가 있어야 해요)
 
 `index.html`을 더블클릭해서 열면 화면 코드 불러오기가 막혀서 안 되니, 꼭 위처럼 간단한 웹서버로 열어 주세요. (VS Code의 Live Server 확장으로 열어도 돼요.)
 
