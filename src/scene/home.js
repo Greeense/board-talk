@@ -11,9 +11,9 @@ const HOP = 0.5; // 한 번 뛰는 시간 (초)
 
 // 5칸 줄 2개를 꺾임 칸 1개가 잇는 짧은 길. 장식이라 칸 번호는 없고, 말이 서 있는 칸은 이름도 비운다.
 const ROAD = [
-  ['start', 0, 0], ['mission', 1, 0], ['forward', 2, 0], ['mission', 3, 0], ['penalty', 4, 0],
+  ['start', 0, 0], ['mission', 1, 0], ['forward', 2, 0], ['mission', 3, 0], ['back', 4, 0],
   ['mission', 4, 1],
-  ['penalty', 4, 2], ['mission', 3, 2], ['forward', 2, 2], ['mission', 1, 2], ['goal', 0, 2],
+  ['rest', 4, 2], ['mission', 3, 2], ['forward', 2, 2], ['mission', 1, 2], ['goal', 0, 2],
 ];
 const STANDS = [1, 3, 7, 9];
 

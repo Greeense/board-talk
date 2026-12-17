@@ -4,6 +4,8 @@
 
 :root {
   --ink: #1f2430;
+  --card: #3b6fe0; /* 미션카드 뒷면 */
+  --card-side: #2a55b8;
   --muted: #5b6475;
   --line: #e3e7ee;
   --red: #d9411e;

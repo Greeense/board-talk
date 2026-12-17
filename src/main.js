@@ -8,7 +8,7 @@
 //   #debug           window.boardTalk 로 상태를 볼 수 있음
 import { html, ReactDOM, useRef, useState } from './lib.js';
 import { mountStage } from './stage.js';
-import { startGame, beginGame, roomStatus, MISSION_SECONDS } from './game/game.js';
+import { startGame, beginGame, roomStatus, upgradeRoom, MISSION_SECONDS } from './game/game.js';
 import { createRoom, loadRooms, saveRoom, deleteRoom, rememberOpen, openRoomId } from './game/storage.js';
 import { addLog, clearLog, dropRoomLog, logRoom } from './game/log.js';
 import { Home } from './pages/Home.js';
@@ -33,12 +33,12 @@ async function loadJSON(path) {
 
 async function loadData() {
   const ready = MAPS.filter((m) => m.file);
-  const [board, missions, penalties, ...maps] = await Promise.all(
-    ['board.json', 'missions.json', 'penalties.json', ...ready.map((m) => m.file)].map(loadJSON),
+  const [board, missions, ...maps] = await Promise.all(
+    ['board.json', 'missions.json', ...ready.map((m) => m.file)].map(loadJSON),
   );
   return {
     cells: board.cells,
-    cards: { missions: missions.cards, penalties: penalties.cards },
+    missions: missions.cards,
     maps: Object.fromEntries(ready.map((m, i) => [m.id, maps[i]])),
   };
 }
@@ -51,22 +51,25 @@ function hasWebGL() {
 // 방이 멈춘 곳의 화면
 const pageOf = (room) => ({ ready: 'waiting', playing: 'game', done: 'result' })[roomStatus(room)];
 
+// 저장된 방 목록. 예전 규칙으로 저장한 방은 지금 규칙에 맞춰서 연다.
+const savedRooms = (cells) => loadRooms().map((r) => upgradeRoom(r, cells));
+
 // 처음 보여 줄 화면: 시험용이면 바로 대기실, 새로고침한 것이면 열어 두었던 방, 아니면 홈
-function firstView({ cells, cards }) {
+function firstView({ cells, missions }) {
   if (params.has('players')) {
-    const test = createRoom({ title: '시험용 게임', players: samplePlayers(Number(params.get('players'))), board: cells, ...cards, missionSeconds });
+    const test = createRoom({ title: '시험용 게임', players: samplePlayers(Number(params.get('players'))), board: cells, missions, missionSeconds });
     return { page: 'waiting', room: { ...test, id: null } };
   }
   const open = openRoomId();
-  const room = open && loadRooms().find((r) => r.id === open);
+  const room = open && savedRooms(cells).find((r) => r.id === open);
   return room ? { page: pageOf(room), room } : { page: 'home', room: null };
 }
 
-function App({ cells, cards, maps }) {
+function App({ cells, missions, maps }) {
   // page: 'home' 홈 | 'lobby' 저장된 방 | 'create' 방 만들기 | 'waiting' 대기실 | 'game' 게임 | 'result' 결과
-  const [{ page, room }, setView] = useState(() => firstView({ cells, cards }));
-  const [draft, setDraft] = useState(() => newDraft(cards)); // 방 만들기에 적던 것
-  const [rooms, setRooms] = useState(loadRooms);
+  const [{ page, room }, setView] = useState(() => firstView({ cells, missions }));
+  const [draft, setDraft] = useState(() => newDraft(missions)); // 방 만들기에 적던 것
+  const [rooms, setRooms] = useState(() => savedRooms(cells));
   const [unsaved, setUnsaved] = useState(false);
 
   const lastRef = useRef(room); // 마지막으로 본 방. 다음에 바뀐 방과 견주어 무슨 일이 있었는지 기록한다
@@ -93,15 +96,15 @@ function App({ cells, cards, maps }) {
   const leave = (to) => {
     rememberOpen(null);
     setUnsaved(false);
-    setRooms(loadRooms());
+    setRooms(savedRooms(cells));
     setView({ page: to, room: null });
   };
   const goHome = () => leave('home');
 
   const create = () => {
-    const { title, password, mapId, count, people, missions, penalties } = draft;
-    open(keep(createRoom({ title, password, mapId, players: people.slice(0, count), missions, penalties, board: cells, missionSeconds })));
-    setDraft(newDraft(cards));
+    const { title, password, mapId, count, people } = draft;
+    open(keep(createRoom({ title, password, mapId, players: people.slice(0, count), missions: draft.missions, board: cells, missionSeconds })));
+    setDraft(newDraft(missions));
   };
   const shuffle = () => open(keep(startGame(room)));
 
@@ -118,7 +121,7 @@ function App({ cells, cards, maps }) {
       onDelete=${(r) => {
         deleteRoom(r.id);
         dropRoomLog(r.id);
-        setRooms(loadRooms());
+        setRooms(savedRooms(cells));
       }}
       onNew=${() => leave('create')}
       onBack=${goHome}

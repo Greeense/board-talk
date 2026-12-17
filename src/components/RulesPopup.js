@@ -7,11 +7,16 @@ const STEPS = ['주사위 굴리기', '말 이동', '칸 효과', '다음 사람
 
 export function RulesPopup({ cells, onClose }) {
   const count = (type) => cells.filter((c) => c.type === type).length;
-  const ahead = cells.filter((c) => c.type === 'forward').map((c) => c.value);
+  const range = (type) => {
+    const steps = cells.filter((c) => c.type === type).map((c) => c.value);
+    return Math.min(...steps) + '~' + Math.max(...steps) + '칸 ';
+  };
   const kinds = [
     ['mission', '미션 ' + count('mission'), '미션카드 뽑고 1분 도전'],
-    ['forward', '앞으로 ' + count('forward'), Math.min(...ahead) + '~' + Math.max(...ahead) + '칸 앞으로'],
-    ['penalty', '벌칙 ' + count('penalty'), '벌칙카드: 뒤로·쉬기·행동'],
+    ['forward', '앞으로 ' + count('forward'), range('forward') + '앞으로'],
+    ['back', '뒤로 ' + count('back'), range('back') + '뒤로'],
+    ['rest', '쉬기 ' + count('rest'), '다음 차례 건너뛰기'],
+    ['blank', '빈칸 ' + count('blank'), '아무 일 없이 통과'],
     ['goal', '출발 · 골', '0번 출발 → ' + (cells.length - 1) + '번 골'],
   ];
   return html`

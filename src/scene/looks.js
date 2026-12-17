@@ -1,4 +1,4 @@
-// 3D 장면의 색과 글자. 값은 시안 design/Main.dc.html 의 look, label 그대로다.
+// 3D 장면의 색과 글자. 시안 design/Main.dc.html 의 look, label을 따랐다 (쉬기칸과 빈칸 색은 새로 정함).
 
 export const FONT = '"Jua", "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
 
@@ -8,7 +8,9 @@ export const CELL_LOOK = {
   goal: { bg: '#FFC93C', bd: '#C99700', fg: '#1F2430', num: '#5B4500', side: '#A67C00' },
   mission: { bg: '#DCE8FF', bd: '#3B6FE0', fg: '#1D3F99', num: '#1D3F99', side: '#2A55B8' },
   forward: { bg: '#DDF3E4', bd: '#2E9E5B', fg: '#17663A', num: '#17663A', side: '#217A45' },
-  penalty: { bg: '#FFE3D6', bd: '#E0662E', fg: '#9A3A10', num: '#9A3A10', side: '#B84E1C' },
+  back: { bg: '#FFE3D6', bd: '#E0662E', fg: '#9A3A10', num: '#9A3A10', side: '#B84E1C' },
+  rest: { bg: '#EEE3FA', bd: '#8A5BD1', fg: '#5B2E9E', num: '#5B2E9E', side: '#6A41AC' },
+  blank: { bg: '#FBF8EE', bd: '#B5AC92', fg: '#6B644F', num: '#6B644F', side: '#938A70' },
 };
 
 export function cellLabel(cell) {
@@ -18,7 +20,9 @@ export function cellLabel(cell) {
     case 'goal': return '골인';
     case 'mission': return '미션';
     case 'forward': return '앞으로' + (cell.value ? ' ' + cell.value : '');
-    default: return '벌칙';
+    case 'back': return '뒤로' + (cell.value ? ' ' + cell.value : '');
+    case 'rest': return cell.value ? cell.value + '턴 쉬기' : '쉬기';
+    default: return ''; // 빈칸
   }
 }
 

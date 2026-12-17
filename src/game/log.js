@@ -1,12 +1,11 @@
 // 게임 기록: 주사위, 이동, 카드, 골인, 오류를 시각과 함께 이 기기에 쌓아 둔다 (localStorage의 board-talk:log).
 // 서버가 없어서 logs/ 폴더에 바로 쓰지는 못한다. 저장된 방 화면의 "게임 기록 받기"로 글 파일(.txt)을 받아 logs/play/에 넣는다.
 // 무슨 일이 있었는지는 방의 앞뒤 상태만 보고 안다(describe). 그래서 game.js와 화면 코드는 기록을 몰라도 된다.
-import { cardById, currentPlayer, deckOf, goalIndex, missionLeft, missionPaused, missionReady, playerById, rankPlayers } from './game.js';
+import { currentPlayer, goalIndex, missionLeft, missionPaused, missionReady, playerById, rankPlayers } from './game.js';
 
 const LOG = 'board-talk:log';
 export const MAX_LINES = 2000; // 넘으면 오래된 것부터 버린다 (8명이 한 판 하면 많아야 몇백 줄)
 
-const KIND = { mission: '미션', penalty: '벌칙' };
 const cellName = (room, i) => (i === 0 ? '출발' : i === goalIndex(room) ? '골' : i + '번 칸');
 // 미션 시간 버튼 가운데 무엇을 눌렀는지. 남은 초는 멈춰 둔 쪽의 방에서 읽는다
 function timerStep(before, room) {
@@ -28,21 +27,22 @@ export function describe(before, room) {
   }
   if (!before?.started) return [['시작', '게임 시작. 첫 차례: ' + me]];
 
-  const { phase, effect, drawnCard: card, cardKind, lastRoll } = room;
+  const { phase, effect, drawnCard: card, lastRoll } = room;
   const out = [];
   if (before.phase === 'mission') {
     if (phase === 'mission') return [['미션', name(room.doerId) + ' ' + timerStep(before, room)]];
-    out.push(phase === 'cardPicking' ? ['카드', me + ' 다시 뽑기'] : ['미션', name(before.doerId) + ' 종료']);
+    const left = missionLeft(before);
+    out.push(phase === 'cardPicking' ? ['카드', me + ' 다시 뽑기'] : ['미션', name(before.doerId) + (left > 0 ? ' 완료 (' + left + '초 남음)' : ' 종료')]);
   }
   if (phase === 'moving' || (phase === 'finished' && !effect)) out.push(['주사위', me + ' ' + lastRoll.value + ' (' + trip(room, lastRoll) + ')']);
-  if (phase === 'cardReady') out.push(['칸', me + ' ' + KIND[cardKind] + '칸 도착']);
+  if (phase === 'cardReady') out.push(['칸', me + ' 미션칸 도착']);
   if (phase === 'cardPicking') {
-    const left = deckOf(room, cardKind).length - room.used[cardKind].length;
-    out.push(['카드', KIND[cardKind] + '카드 3장 펼침 (' + room.cardChoices.map((id) => id + '번').join(', ') + '). 남은 카드 ' + left + '장']);
+    const left = room.missionCards.length - room.used.length;
+    out.push(['카드', '미션카드 3장 펼침 (' + room.cardChoices.map((id) => id + '번').join(', ') + '). 남은 카드 ' + left + '장']);
   }
-  if (card && (phase === 'mission' || effect)) {
+  if (phase === 'mission') {
     const who = card.target ? ' → ' + card.target + '번 참가자 ' + name(room.doerId) : '';
-    out.push(['카드', me + ' ' + KIND[cardKind] + '카드 ' + card.id + '번 뽑음: ' + cardById(room, cardKind, card.id).text + who]);
+    out.push(['카드', me + ' 미션카드 ' + card.id + '번 뽑음: ' + card.text + who]);
   }
   if (effect?.path) out.push(['이동', name(effect.playerId) + ' ' + (effect.kind === 'forward' ? '앞으로 ' : '뒤로 ') + effect.path.length + '칸 (' + trip(room, effect) + ')']);
   if (effect?.kind === 'rest') out.push(['쉬기', name(effect.playerId) + ' ' + effect.value + '턴 쉬기']);

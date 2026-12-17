@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
-  cardText, drawTargets, refitTargets, startGame, beginGame, roomStatus, rollDice, applyCell, dealCards, pickCard, startMission, pauseMission, resumeMission, missionReady, nextTurn, missionLeft,
+  cardTarget, cardText, drawTargets, refitTargets, startGame, beginGame, roomStatus, rollDice, applyCell, dealCards, pickCard, startMission, pauseMission, resumeMission, missionReady, nextTurn, missionLeft,
 } from '../src/game/game.js';
 import { createRoom, loadRooms, saveRoom, deleteRoom, rememberOpen, openRoomId, defaultTitle } from '../src/game/storage.js';
 import { sha256, checkPassword } from '../src/game/password.js';
@@ -12,9 +12,8 @@ import { sha256, checkPassword } from '../src/game/password.js';
 const load = (name) => JSON.parse(readFileSync(new URL('../src/data/' + name, import.meta.url), 'utf8'));
 const board = load('board.json').cells;
 const missions = load('missions.json').cards;
-const penalties = load('penalties.json').cards;
 const people = (n) => Array.from({ length: n }, (_, i) => ({ name: '참가자' + (i + 1), color: '#' + i, base: '#b' + i, drink: 'latte' }));
-const make = (extra = {}) => createRoom({ title: '토요일 밤', password: '1234', players: people(4), board, missions, penalties, ...extra });
+const make = (extra = {}) => createRoom({ title: '토요일 밤', password: '1234', players: people(4), board, missions, ...extra });
 
 // 브라우저 저장소 흉내. limit를 넘으면 진짜처럼 오류를 낸다.
 function fakeStore(limit = Infinity) {
@@ -63,10 +62,8 @@ test('새 방: 이름·색·컵은 그대로, 이름을 비우면 번호, 제목
 
 test('방 만들기에서 본 지명 번호가 방에서도 그대로다', () => {
   const m = drawTargets(missions, 4);
-  const p = drawTargets(penalties, 4);
-  const room = make({ missions: m, penalties: p });
+  const room = make({ missions: m });
   assert.deepEqual(room.missionCards.map((c) => c.target), m.map((c) => c.target));
-  assert.deepEqual(room.penaltyCards.map((c) => c.target), p.map((c) => c.target));
   assert.ok(m.every((c) => (c.named ? c.target >= 1 && c.target <= 4 : c.target === null)));
 });
 
@@ -85,6 +82,29 @@ test('고친 미션카드는 그 방에만 들어가고, 비우면 원래 글이
   assert.equal(text(startGame(saved), 1), '올해 가장 잘 산 물건', '한 판 더 해도 그대로');
   assert.equal(text(make(), 1), missions.find((c) => c.id === 1).text, '다른 방은 원래 글');
   assert.deepEqual(refitTargets(draft, 4, 2).map(cardText), draft.map(cardText), '인원을 바꿔도 고친 글은 그대로');
+});
+
+test('지명을 넣고, 빼고, 다른 사람으로 바꿀 수 있다', () => {
+  const picks = { 1: 3, 21: 0, 22: 4 }; // 1번은 원래 지명이 없고, 21·22번은 지명 카드
+  const m = drawTargets(missions, 4).map((c) => (c.id in picks ? { ...c, pick: picks[c.id] } : c));
+  const room = make({ missions: m });
+  assert.deepEqual([1, 21, 22].map((id) => room.missionCards.find((c) => c.id === id).target), [3, null, 4]);
+  assert.deepEqual(room.missionCards.map((c) => c.target), m.map(cardTarget), '설정 창에서 본 지명 그대로');
+  assert.equal(pickCard({ ...room, phase: 'cardPicking', cardChoices: [1, 2, 3] }, 0).doerId, 'p3', '지명을 넣으면 그 사람이 한다');
+  // 원래대로(pick을 지움) 하면 처음에 정해진 번호로 돌아간다
+  assert.equal(cardTarget({ ...m[20], pick: undefined }), m[20].target);
+});
+
+test('직접 고른 지명은 인원이 바뀌어도 그대로이고, 그 참가자가 빠질 때만 다시 정한다', () => {
+  for (let n = 0; n < 200; n++) {
+    const cards = drawTargets(missions, 6).map((c) => (c.id === 1 ? { ...c, pick: 2 } : c.id === 2 ? { ...c, pick: 6 } : c.id === 21 ? { ...c, pick: 0 } : c));
+    const of = (list, id) => cardTarget(list.find((c) => c.id === id));
+    const more = refitTargets(cards, 6, 8);
+    assert.deepEqual([1, 2, 21].map((id) => of(more, id)), [2, 6, null]);
+    const less = refitTargets(cards, 6, 3);
+    assert.deepEqual([of(less, 1), of(less, 21)], [2, null]);
+    assert.ok(of(less, 2) >= 1 && of(less, 2) <= 3);
+  }
 });
 
 test('인원을 줄이면 범위를 넘는 지명 번호만 다시 정한다', () => {
@@ -110,7 +130,8 @@ test('인원을 늘리면 새로 온 번호도 골고루 지명되고, 나머지
       assert.ok(c.target > 4 || c.target === before[i].target);
     });
   }
-  for (let k = 1; k <= 6; k++) assert.ok(Math.abs(count[k] - 5000) < 400, k + '번: ' + count[k]);
+  const fair = (3000 * missions.filter((c) => c.named).length) / 6; // 6명이 똑같이 나눠 가질 때의 수
+  for (let k = 1; k <= 6; k++) assert.ok(Math.abs(count[k] - fair) < fair * 0.08, k + '번: ' + count[k]);
 });
 
 test('저장·불러오기·지우기: 같은 방은 한 번만, 최근에 한 방부터', () => {
@@ -190,7 +211,7 @@ test('어느 순간에 껐다 켜도 이어진다: 매번 저장하고 불러오
         assert.equal(missionLeft(stop, 9e9), 40);
         room = reload(resumeMission(stop, 500000));
         assert.equal(missionLeft(room, 510000), 30);
-        room = nextTurn(room, room.missionEndsAt);
+        room = nextTurn(room);
       } else room = nextTurn(room);
       room = reload(room);
     }

@@ -74,26 +74,21 @@
   white-space: nowrap;
 }
 
-.card-buttons {
-  display: flex;
-  gap: 20px;
-}
-.card-buttons .btn {
-  flex: 1;
+.cards-btn {
   height: 108px;
   border-radius: 28px;
-  font-size: 34px;
+  font-size: 40px;
   font-weight: 700;
   gap: 16px;
 }
-/* 카드 뒷면 모양 표시 (미션 파랑, 벌칙 주황) */
+/* 카드 뒷면 모양 표시 (파랑) */
 .card-mark {
   flex: none;
   width: 34px;
   height: 48px;
   border-radius: 8px;
-  background: var(--kind);
-  box-shadow: inset 0 0 0 4px var(--kind), inset 0 0 0 7px rgba(255, 255, 255, 0.85);
+  background: var(--card);
+  box-shadow: inset 0 0 0 4px var(--card), inset 0 0 0 7px rgba(255, 255, 255, 0.85);
 }
 
 .create-main {
@@ -368,18 +363,46 @@
   flex: 1;
 }
 
-/* 카드 설정 창: 30장을 15장씩 두 표로 */
+/* 미션카드 설정 창: 이야기와 행동을 나눠서, 한 묶음을 두 표로 */
 .cards-dialog {
   width: 1800px;
-  gap: 16px;
-  padding: 40px 48px 44px;
+  gap: 20px;
+  padding: 36px 48px 36px;
 }
 .cards-dialog h2 {
   margin: 0;
   display: flex;
   align-items: center;
   gap: 20px;
-  font-size: 60px;
+  font-size: 56px;
+}
+.cards-bar {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 36px;
+}
+.cards-tabs {
+  flex: none;
+  display: flex;
+  gap: 12px;
+}
+.cards-tabs button {
+  width: 250px;
+  height: 76px;
+  border: 3px solid #c9d0dc;
+  border-radius: 22px;
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 34px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cards-tabs button.is-on {
+  border-color: var(--card-side);
+  background: var(--card);
+  color: #ffffff;
 }
 .cards-dialog p {
   margin: 0;
@@ -388,9 +411,10 @@
 }
 .cards-tables {
   align-self: stretch;
+  height: 742px; /* 이야기 15줄에 맞춘 높이. 묶음을 바꿔도 창 크기가 그대로이게 */
   display: flex;
+  align-items: flex-start;
   gap: 36px;
-  margin-top: 8px;
 }
 .cards-table {
   width: calc(50% - 18px);
@@ -427,11 +451,11 @@
   background: var(--red-tint);
   color: var(--red-dark);
 }
-/* 고칠 수 있는 줄 (미션카드). 줄 어디를 눌러도 고치는 창이 열린다 */
-.cards-table .can-edit {
+/* 줄 어디를 눌러도 고치는 창이 열린다 */
+.cards-table tbody tr {
   cursor: pointer;
 }
-.cards-table .can-edit:active {
+.cards-table tbody tr:active {
   background: var(--page);
 }
 .cards-table td button {
@@ -459,7 +483,7 @@
 .cards-table .is-changed td button,
 .cards-table .is-changed td button svg,
 .cards-dialog p b {
-  color: var(--kind-side);
+  color: var(--card-side);
   font-weight: 700;
 }
 
@@ -479,7 +503,7 @@
   align-self: stretch;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 26px;
   text-align: left;
 }
 .editor-side h2 {
@@ -488,13 +512,45 @@
   line-height: 1.2;
 }
 .editor-side .field {
-  height: 120px;
+  height: 108px;
   font-size: 46px;
 }
 .editor-side p {
   margin: 0;
   font-size: 34px;
   color: var(--muted);
+}
+/* 지명할 사람 고르기: 없음, 1번 ~ 8번 */
+.editor-target {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 38px;
+}
+.editor-target > b {
+  flex: none;
+  margin-right: 10px;
+}
+.editor-target button {
+  flex: 1 1 0;
+  max-width: 130px;
+  height: 92px;
+  padding: 0;
+  border: 3px solid #c9d0dc;
+  border-radius: 22px;
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 34px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.editor-target button.is-on {
+  border-color: var(--card-side);
+  background: var(--card);
+  color: #ffffff;
 }
 .editor-row {
   display: flex;
@@ -503,7 +559,7 @@
 }
 .editor-row .btn {
   width: 160px;
-  height: 120px;
+  height: 108px;
   border-radius: 32px;
 }
 .editor-row .editor-reset {
@@ -512,7 +568,7 @@
   font-weight: 700;
 }
 .editor-done {
-  height: 136px;
+  height: 124px;
   border-radius: 36px;
   font-size: 56px;
   font-weight: 700;

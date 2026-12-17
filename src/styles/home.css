@@ -158,6 +158,9 @@
   background: var(--red);
   color: #ffffff;
 }
+.rules-kinds ul {
+  gap: 14px;
+}
 .rules-kinds li i {
   width: 172px;
   height: 68px;

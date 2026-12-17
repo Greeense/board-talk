@@ -1,5 +1,5 @@
-/* 카드: 카드 뽑기 팝업, 카드 30장 섞기·3장 고르기·뒤집기.
-   카드 색은 --kind(뒷면), --kind-side(아래 두께)로 받는다. 미션 파랑, 벌칙 주황 (src/components/kinds.js). */
+/* 카드: 카드 뽑기 팝업, 카드 섞기·3장 고르기·뒤집기.
+   카드 색은 --card(뒷면), --card-side(아래 두께) (base.css). */
 
 /* 카드 뽑기 팝업의 카드 부채 그림 */
 .card-fan {
@@ -14,8 +14,8 @@
   width: 110px;
   height: 158px;
   border-radius: 18px;
-  background: var(--kind);
-  box-shadow: inset 0 0 0 6px rgba(255, 255, 255, 0.9), 0 8px 0 var(--kind-side);
+  background: var(--card);
+  box-shadow: inset 0 0 0 6px rgba(255, 255, 255, 0.9), 0 8px 0 var(--card-side);
   transform-origin: 50% 120%;
 }
 .draw-title {
@@ -86,9 +86,9 @@
   justify-content: center;
 }
 .card-back {
-  background: var(--kind);
-  box-shadow: inset 0 0 0 7px rgba(255, 255, 255, 0.9), inset 0 0 0 18px var(--kind),
-    inset 0 0 0 20px rgba(255, 255, 255, 0.45), 0 9px 0 var(--kind-side);
+  background: var(--card);
+  box-shadow: inset 0 0 0 7px rgba(255, 255, 255, 0.9), inset 0 0 0 18px var(--card),
+    inset 0 0 0 20px rgba(255, 255, 255, 0.45), 0 9px 0 var(--card-side);
   color: rgba(255, 255, 255, 0.95);
   font-size: 120px;
 }

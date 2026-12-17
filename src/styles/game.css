@@ -185,14 +185,14 @@
   white-space: nowrap;
 }
 
-/* 카드 뽑기 창을 X로 닫았을 때 주사위 버튼 자리에 뜨는 버튼 (색은 카드 종류 색) */
-.btn-kind {
-  background: var(--kind);
+/* 카드 뽑기 창을 X로 닫았을 때 주사위 버튼 자리에 뜨는 버튼 (색은 카드 뒷면 색) */
+.btn-card {
+  background: var(--card);
   color: #ffffff;
-  box-shadow: 0 10px 0 var(--kind-side);
+  box-shadow: 0 10px 0 var(--card-side);
 }
-.btn-kind:active {
-  box-shadow: 0 4px 0 var(--kind-side);
+.btn-card:active {
+  box-shadow: 0 4px 0 var(--card-side);
 }
 
 /* 순서 목록에서 쉬는 사람 */

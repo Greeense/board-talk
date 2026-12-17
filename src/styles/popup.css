@@ -136,7 +136,7 @@
   width: 1040px;
 }
 
-/* 카드를 뽑은 뒤의 화면: 왼쪽에 뽑은 카드, 오른쪽에 하는 사람과 버튼 (CardStage.js. 미션과 벌칙이 같이 쓴다) */
+/* 미션 화면: 왼쪽에 뽑은 카드, 오른쪽에 하는 사람과 버튼 (MissionPopup.js) */
 .card-stage {
   flex-direction: row;
   gap: 100px;
@@ -182,13 +182,6 @@
   gap: 28px;
   font-size: 84px;
   line-height: 1.2;
-}
-.stage-title {
-  margin: 0;
-  font-size: 96px;
-  line-height: 1.2;
-  font-weight: 700;
-  color: #ffc93c;
 }
 .stage-talk {
   margin: 0;
@@ -258,10 +251,10 @@
   height: 150px;
   display: flex;
   align-items: center;
-  gap: 44px;
+  gap: 32px;
 }
 .mission-foot .stage-btn {
-  width: 560px;
+  width: 420px;
 }
 .round-btn {
   width: 140px;
@@ -270,7 +263,7 @@
   border-radius: 50%;
 }
 
-/* 효과 팝업: 앞으로 가기와 쉬는 차례. 저절로 닫힌다 */
+/* 효과 팝업: 앞으로·뒤로 가기와 쉬기. 저절로 닫힌다 */
 .overlay.is-light {
   background: rgba(15, 19, 28, 0.45);
 }

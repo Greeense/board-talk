@@ -1,4 +1,4 @@
-// 방 만들기: 제목, 비밀번호, 맵, 참가자(2~8명의 이름·사진·컵), 카드 설정(미션카드는 글을 고칠 수 있다). 시안은 design/CreateRoom.dc.html.
+// 방 만들기: 제목, 비밀번호, 맵, 참가자(2~8명의 이름·사진·컵), 미션카드 설정(글과 지명). 시안은 design/CreateRoom.dc.html.
 // 적던 것(draft)은 App이 들고 있어서, 홈에 갔다 와도 그대로 있다.
 import { html, useEffect, useState } from '../lib.js';
 import { drawTargets, refitTargets, MIN_PLAYERS, MAX_PLAYERS } from '../game/game.js';
@@ -10,21 +10,19 @@ import { PhotoPicker } from '../components/PhotoPicker.js';
 import { CupPicker, CupPicture } from '../components/CupPicker.js';
 import { CardSettings } from '../components/CardSettings.js';
 import { BackButton, CameraIcon, PlusIcon } from '../components/icons.js';
-import { KINDS, kindVars } from '../components/kinds.js';
 
 const START_COUNT = 4;
 const NAME_MAX = 6; // 멀리서도 읽히게 짧게
 const TITLE_MAX = 14;
 
 // 빈 방 만들기 종이. 참가자 칸은 늘 8개를 두고 앞에서부터 count개만 쓴다 (인원을 줄였다 늘려도 적은 이름이 남아 있게).
-export const newDraft = (cards) => ({
+export const newDraft = (missions) => ({
   title: '',
   password: '',
   mapId: MAPS[0].id,
   count: START_COUNT,
   people: Array.from({ length: MAX_PLAYERS }, (_, i) => ({ name: '', photo: null, ...startCup(i) })),
-  missions: drawTargets(cards.missions, START_COUNT),
-  penalties: drawTargets(cards.penalties, START_COUNT),
+  missions: drawTargets(missions, START_COUNT),
 });
 
 // 맵마다 작은 그림
@@ -36,7 +34,7 @@ const MAP_ART = {
 
 export function CreateRoom({ draft, setDraft, quality, onCreate, onBack }) {
   const [cupOf, setCupOf] = useState(null); // 컵을 고르는 중인 참가자 자리 (0~7)
-  const [cards, setCards] = useState(null); // 보고 있는 카드 설정: null | 'mission' | 'penalty'
+  const [cardsOpen, setCardsOpen] = useState(false); // 미션카드 설정 창
   const [problem, setProblem] = useState('');
   useEffect(() => closePictures, []);
 
@@ -47,13 +45,8 @@ export function CreateRoom({ draft, setDraft, quality, onCreate, onBack }) {
     setDraft((d) => ({ ...d, people: d.people.map((p, k) => (k === i ? { ...p, ...part } : p)) }));
   };
   const setCount = (n) =>
-    setDraft((d) => ({
-      ...d,
-      count: n,
-      missions: refitTargets(d.missions, d.count, n),
-      penalties: refitTargets(d.penalties, d.count, n),
-    }));
-  const editMission = (id, custom) => setDraft((d) => ({ ...d, missions: d.missions.map((c) => (c.id === id ? { ...c, custom } : c)) }));
+    setDraft((d) => ({ ...d, count: n, missions: refitTargets(d.missions, d.count, n) }));
+  const editCard = (id, part) => setDraft((d) => ({ ...d, missions: d.missions.map((c) => (c.id === id ? { ...c, ...part } : c)) }));
   // 색은 서로 겹치지 않게: 다른 자리가 쓰던 색을 고르면 둘이 바꾼다
   const setColor = (i, { color, base }) =>
     setDraft((d) => {
@@ -102,15 +95,9 @@ export function CreateRoom({ draft, setDraft, quality, onCreate, onBack }) {
           </div>
         </div>
 
-        <div className="card-buttons">
-          ${['mission', 'penalty'].map(
-            (kind) => html`
-              <button key=${kind} type="button" className="btn btn-white" style=${kindVars(kind)} onClick=${() => setCards(kind)}>
-                <i className="card-mark" aria-hidden="true"></i>${KINDS[kind].name}카드 설정
-              </button>
-            `,
-          )}
-        </div>
+        <button type="button" className="btn btn-white cards-btn" onClick=${() => setCardsOpen(true)}>
+          <i className="card-mark" aria-hidden="true"></i>미션카드 설정
+        </button>
       </section>
 
       <section className="create-main">
@@ -182,13 +169,12 @@ export function CreateRoom({ draft, setDraft, quality, onCreate, onBack }) {
         }}
         onClose=${() => setCupOf(null)}
       />`}
-      ${cards &&
+      ${cardsOpen &&
       html`<${CardSettings}
-        kind=${cards}
-        cards=${cards === 'mission' ? draft.missions : draft.penalties}
+        cards=${draft.missions}
         people=${people.slice(0, count).map((p, i) => ({ num: i + 1, name: p.name.trim() }))}
-        onEdit=${cards === 'mission' ? editMission : undefined}
-        onClose=${() => setCards(null)}
+        onEdit=${editCard}
+        onClose=${() => setCardsOpen(false)}
       />`}
     </div>
   `;

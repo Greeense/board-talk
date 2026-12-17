@@ -1,18 +1,22 @@
-// 효과 팝업: 앞으로 가기와 쉬는 차례를 잠깐 보여 주고 저절로 닫힌다. (벌칙은 PenaltyPopup)
+// 효과 팝업: 앞으로·뒤로 가기와 쉬기를 잠깐 보여 주고 저절로 닫힌다.
 import { html } from '../lib.js';
 import { KINDS, chipStyle } from './kinds.js';
 
-export const cellName = (n, goal) => (n === 0 ? '출발' : n === goal ? '골' : n + '번 칸');
+const cellName = (n, goal) => (n === 0 ? '출발' : n === goal ? '골' : n + '번 칸');
 
-// 앞으로칸의 효과(game.js의 effect)를 화면에 쓸 글로 바꾼다
-export const forwardNotice = ({ value, from, to }, person, goal) => ({
-  tone: 'forward',
-  title: value + '칸 앞으로!',
-  sub: person.name + '님 ' + cellName(from, goal) + ' → ' + cellName(to, goal),
-});
+// 칸의 효과(game.js의 effect)를 화면에 쓸 글로 바꾼다
+export const effectNotice = ({ kind, value, from, to }, person, goal) =>
+  kind === 'rest'
+    ? { tone: kind, title: value + '턴 쉬기!', sub: person.name + '님은 ' + (value === 1 ? '다음 차례를' : '다음 차례를 ' + value + '번') + ' 쉬어요' }
+    : {
+        tone: kind,
+        title: value + '칸 ' + (kind === 'back' ? '뒤로!' : '앞으로!'),
+        sub: person.name + '님 ' + cellName(from, goal) + ' → ' + cellName(to, goal),
+      };
 
+// 쉬는 사람의 차례를 건너뛸 때
 export const restingNotice = (person, left) => ({
-  tone: 'resting',
+  tone: 'rest',
   title: person.name + '님은 쉬는 중',
   sub: left > 0 ? '앞으로 ' + left + '번 더 쉬어요' : '다음 차례부터 다시 굴려요',
 });
