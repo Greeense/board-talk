@@ -1,28 +1,45 @@
-// 화면 시작점. 보드 칸·맵·카드를 불러와서 방을 만들고 화면을 바꿔 가며 보여 준다.
-// 지금 있는 화면: 대기실 → 게임 → 결과 → (한 판 더) 대기실. 홈·로비·방 만들기는 4단계에서 그 앞에 더한다.
+// 화면 시작점. 보드 칸·맵·카드를 불러오고, 화면을 바꿔 가며 보여 준다.
+// 홈 → (새 게임) 방 만들기 → 대기실 → 게임 → 결과 → (한 판 더) 대기실
+// 홈 → (이어 하기) 로비 → 방이 멈춘 곳 (대기실 · 게임 · 결과)
 // 주소 뒤에 붙일 수 있는 것 (확인용):
-//   ?players=2 ~ 8   참가자 수 (기본 4명, 시험용 이름)
+//   ?players=2 ~ 8   방을 만들지 않고 시험용 참가자로 바로 시작 (저장하지 않음)
 //   ?mission=5 ~ 60  미션 시간(초). 기본 60초, 빨리 해 볼 때만 줄인다
 //   ?quality=low     느린 기기용 (그림자 끄고 해상도 낮춤)
 //   #debug           window.boardTalk 로 상태를 볼 수 있음
-import { html, ReactDOM, useState, useMemo } from './lib.js';
+import { html, ReactDOM, useState } from './lib.js';
 import { mountStage } from './stage.js';
-import { createGame, startGame } from './game/game.js';
+import { startGame, beginGame, roomStatus, MISSION_SECONDS } from './game/game.js';
+import { createRoom, loadRooms, saveRoom, deleteRoom, rememberOpen, openRoomId } from './game/storage.js';
+import { Home } from './pages/Home.js';
+import { Lobby } from './pages/Lobby.js';
+import { CreateRoom, newDraft } from './pages/CreateRoom.js';
 import { WaitingRoom } from './pages/WaitingRoom.js';
 import { Game } from './pages/Game.js';
 import { Result } from './pages/Result.js';
 import { samplePlayers } from './data/players.js';
+import { MAPS } from './data/maps.js';
 
 const params = new URLSearchParams(location.search);
 const quality = params.get('quality') === 'low' ? 'low' : 'high';
-const playerCount = Number(params.get('players')) || 4;
-const missionSeconds = Math.min(60, Math.max(5, Number(params.get('mission')) || 60));
+const missionSeconds = Math.min(MISSION_SECONDS, Math.max(5, Number(params.get('mission')) || MISSION_SECONDS));
 const debug = location.hash.includes('debug');
 
 async function loadJSON(path) {
-  const res = await fetch(new URL(path, import.meta.url));
+  const res = await fetch(new URL('./data/' + path, import.meta.url));
   if (!res.ok) throw new Error(path + ' (' + res.status + ')');
   return res.json();
+}
+
+async function loadData() {
+  const ready = MAPS.filter((m) => m.file);
+  const [board, missions, penalties, ...maps] = await Promise.all(
+    ['board.json', 'missions.json', 'penalties.json', ...ready.map((m) => m.file)].map(loadJSON),
+  );
+  return {
+    cells: board.cells,
+    cards: { missions: missions.cards, penalties: penalties.cards },
+    maps: Object.fromEntries(ready.map((m, i) => [m.id, maps[i]])),
+  };
 }
 
 function hasWebGL() {
@@ -30,50 +47,84 @@ function hasWebGL() {
   return !!(c.getContext('webgl2') || c.getContext('webgl'));
 }
 
-function App({ board, map, missions, penalties }) {
-  const people = useMemo(() => samplePlayers(playerCount), []);
-  const [page, setPage] = useState('waiting'); // 'waiting' 대기실 | 'game' 게임 | 'result' 결과
-  const [room, setRoom] = useState(() =>
-    startGame(
-      createGame({
-        players: people,
-        board: board.cells,
-        mapId: map.id,
-        missions: missions.cards,
-        penalties: penalties.cards,
-        missionSeconds,
-      }),
-    ),
-  );
-  const shuffle = () => setRoom((r) => startGame(r));
+// 방이 멈춘 곳의 화면
+const pageOf = (room) => ({ ready: 'waiting', playing: 'game', done: 'result' })[roomStatus(room)];
+
+// 처음 보여 줄 화면: 시험용이면 바로 대기실, 새로고침한 것이면 열어 두었던 방, 아니면 홈
+function firstView({ cells, cards }) {
+  if (params.has('players')) {
+    const test = createRoom({ title: '시험용 게임', players: samplePlayers(Number(params.get('players'))), board: cells, ...cards, missionSeconds });
+    return { page: 'waiting', room: { ...test, id: null } };
+  }
+  const open = openRoomId();
+  const room = open && loadRooms().find((r) => r.id === open);
+  return room ? { page: pageOf(room), room } : { page: 'home', room: null };
+}
+
+function App({ cells, cards, maps }) {
+  // page: 'home' 홈 | 'lobby' 저장된 방 | 'create' 방 만들기 | 'waiting' 대기실 | 'game' 게임 | 'result' 결과
+  const [{ page, room }, setView] = useState(() => firstView({ cells, cards }));
+  const [draft, setDraft] = useState(() => newDraft(cards)); // 방 만들기에 적던 것
+  const [rooms, setRooms] = useState(loadRooms);
+  const [unsaved, setUnsaved] = useState(false);
+
+  // 방이 바뀔 때마다 저장한다. 시험용 방(id 없음)은 저장하지 않는다.
+  const keep = (next) => {
+    if (next.id) setUnsaved(!saveRoom(next));
+    return next;
+  };
+  const open = (next) => {
+    rememberOpen(next.id);
+    setView({ page: pageOf(next), room: next });
+  };
+  const leave = (to) => {
+    rememberOpen(null);
+    setUnsaved(false);
+    setRooms(loadRooms());
+    setView({ page: to, room: null });
+  };
+  const goHome = () => leave('home');
+
+  const create = () => {
+    const { title, password, mapId, count, people, missions, penalties } = draft;
+    open(keep(createRoom({ title, password, mapId, players: people.slice(0, count), missions, penalties, board: cells, missionSeconds })));
+    setDraft(newDraft(cards));
+  };
+  const shuffle = () => open(keep(startGame(room)));
 
   if (debug && page !== 'game') window.boardTalk = { page, room: () => room };
 
-  if (page === 'game') {
-    return html`<${Game}
-      map=${map}
-      cells=${board.cells}
-      people=${people}
+  const pages = {
+    home: () => html`<${Home} map=${maps.field} cells=${cells} savedCount=${rooms.length} quality=${quality} onNew=${() => leave('create')} onContinue=${() => leave('lobby')} />`,
+    lobby: () => html`<${Lobby}
+      rooms=${rooms}
+      onOpen=${open}
+      onDelete=${(r) => {
+        deleteRoom(r.id);
+        setRooms(loadRooms());
+      }}
+      onNew=${() => leave('create')}
+      onBack=${goHome}
+    />`,
+    create: () => html`<${CreateRoom} draft=${draft} setDraft=${setDraft} quality=${quality} onCreate=${create} onBack=${goHome} />`,
+    waiting: () => html`<${WaitingRoom} key=${room.id} room=${room} onShuffle=${shuffle} onStart=${() => open(keep(beginGame(room)))} onExit=${goHome} />`,
+    game: () => html`<${Game}
+      key=${room.id}
+      map=${maps[room.mapId] ?? maps.field}
       start=${room}
       quality=${quality}
       debug=${debug}
-      onFinish=${(end) => {
-        setRoom(end);
-        setPage('result');
-      }}
-    />`;
-  }
-  if (page === 'result') {
-    return html`<${Result}
-      room=${room}
-      people=${people}
-      onAgain=${() => {
-        shuffle();
-        setPage('waiting');
-      }}
-    />`;
-  }
-  return html`<${WaitingRoom} map=${map} room=${room} people=${people} onShuffle=${shuffle} onStart=${() => setPage('game')} />`;
+      onSave=${keep}
+      onFinish=${open}
+      onExit=${goHome}
+    />`,
+    result: () => html`<${Result} room=${room} onAgain=${shuffle} onExit=${goHome} />`,
+  };
+
+  return html`
+    ${pages[page]()}
+    ${unsaved && html`<p className="unsaved" role="alert">이 기기에 저장하지 못했어요. 게임은 할 수 있지만, 창을 닫으면 사라져요.</p>`}
+  `;
 }
 
 function showError(stage, text) {
@@ -89,9 +140,7 @@ mountStage(stage);
 if (!hasWebGL()) {
   showError(stage, '이 브라우저는 3D 그림(WebGL)을 그릴 수 없어요. 최신 크롬·엣지·사파리로 열어 주세요.');
 } else {
-  Promise.all(['board.json', 'maps/field.json', 'missions.json', 'penalties.json'].map((f) => loadJSON('./data/' + f)))
-    .then(([board, map, missions, penalties]) =>
-      ReactDOM.createRoot(stage).render(html`<${App} board=${board} map=${map} missions=${missions} penalties=${penalties} />`),
-    )
+  loadData()
+    .then((data) => ReactDOM.createRoot(stage).render(html`<${App} ...${data} />`))
     .catch((e) => showError(stage, '게임 파일을 불러오지 못했어요: ' + e.message));
 }

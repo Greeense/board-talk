@@ -233,3 +233,47 @@
   font-size: 54px;
   font-weight: 700;
 }
+
+/* 묻는 창: 비밀번호, 방 지우기, 게임에서 나가기 */
+.ask-dialog {
+  width: 1040px;
+  gap: 24px;
+}
+.ask-dialog h2 {
+  margin: 0;
+  font-size: 68px;
+  line-height: 1.2;
+  word-break: keep-all;
+}
+.ask-dialog p {
+  margin: 0;
+  font-size: 38px;
+  line-height: 1.45;
+  color: var(--muted);
+  word-break: keep-all;
+  text-wrap: balance;
+}
+.ask-dialog .field {
+  height: 112px;
+  margin-top: 8px;
+  font-size: 52px;
+  text-align: center;
+}
+.ask-dialog .ask-wrong {
+  min-height: 55px;
+  color: var(--red-dark);
+  font-weight: 700;
+}
+.ask-buttons {
+  align-self: stretch;
+  display: flex;
+  gap: 28px;
+  margin-top: 12px;
+}
+.ask-buttons .btn {
+  flex: 1;
+  height: 124px;
+  border-radius: 32px;
+  font-size: 50px;
+  font-weight: 700;
+}

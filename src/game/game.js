@@ -1,9 +1,9 @@
-// 수다 보드게임 규칙.
+// Cheer Cup! 게임 규칙.
 // 화면(React)도 3D(Three.js)도 전혀 모른다. 방 상태를 받아서 새 방 상태를 돌려주기만 한다.
 // 그래서 브라우저 없이 node로 규칙만 따로 테스트할 수 있다 (tests/game.test.js).
 //
-// 1단계: 차례, 주사위, 말 이동, 골인. 2단계: 칸 효과, 미션·벌칙 카드, 지명, 쉬기. 3단계: 순서 섞기, 순위.
-// 방 만들기와 저장(4단계)은 그때 더한다.
+// 여기에 있는 것: 방 만들기(카드 지명 번호), 순서 섞기, 주사위와 이동, 칸 효과, 카드, 쉬기, 순위.
+// 방을 이 기기에 저장하고 지우는 것은 storage.js, 비밀번호는 password.js가 한다.
 //
 // 한 차례의 흐름 (phase):
 //   waiting ─rollDice→ moving ─applyCell→ 미션·벌칙칸: cardReady ─dealCards→ cardPicking ─pickCard→ mission 또는 effect
@@ -16,10 +16,28 @@ export const MAX_PLAYERS = 8;
 export const MISSION_SECONDS = 60;
 export const CARD_CHOICES = 3; // 한 번에 펼치는 카드 수
 
+const pickNumber = (count, random) => Math.min(count, Math.floor(random() * count) + 1); // 1 ~ count
+
+// 지명 카드(named)마다 지명 번호(target)를 참가자 수 안에서 랜덤으로 정한다. 지명 카드가 아니면 null.
+export function drawTargets(cards, count, random = Math.random) {
+  return cards.map((c) => ({ ...c, target: c.named ? pickNumber(count, random) : null }));
+}
+
+// 방을 만드는 중에 참가자 수가 바뀌었을 때 지명 번호 맞추기. 되도록 이미 정한 번호를 그대로 둔다.
+// 줄이면: 범위를 넘는 번호만 다시 정한다. 늘리면: 새로 온 번호도 똑같은 가능성으로 지명되게, 그만큼만 새 번호로 바꾼다.
+export function refitTargets(cards, before, after, random = Math.random) {
+  return cards.map((c) => {
+    if (!c.named) return c;
+    if (c.target > after) return { ...c, target: pickNumber(after, random) };
+    const k = after > before ? pickNumber(after, random) : 0;
+    return k > before ? { ...c, target: k } : c;
+  });
+}
+
 // 새 게임(방)을 만든다.
-// players: [{ id?, name, photo? }], board: [{ type, value? }]
-// missions: [{ id, text, named? }], penalties: [{ id, text, effect, value?, named? }]
-// 지명 카드(named)의 번호(target)는 여기서 참가자 수 안에서 랜덤으로 정하고, 그 방에서는 바뀌지 않는다.
+// players: [{ id?, name, photo?, color, base, drink }] (색과 컵 내용물은 규칙에 쓰지 않고 그대로 들고만 있는다)
+// board: [{ type, value? }], missions: [{ id, text, named?, target? }], penalties: [{ id, text, effect, value?, named?, target? }]
+// 지명 번호(target)는 방 만들기 화면에서 정해 온 것을 쓰고, 없으면 여기서 정한다. 그 방에서는 바뀌지 않는다.
 export function createGame({
   players,
   board,
@@ -33,15 +51,11 @@ export function createGame({
     throw new Error('참가자는 ' + MIN_PLAYERS + '~' + MAX_PLAYERS + '명이어야 해요');
   }
   if (!Array.isArray(board) || board.length < 2) throw new Error('보드 칸이 없어요');
-  const list = players.map((p, i) => ({
-    id: p.id ?? 'p' + (i + 1),
-    num: i + 1,
-    name: p.name || i + 1 + '번',
-    photo: p.photo ?? null,
-    position: 0,
-    skipTurns: 0,
-  }));
-  const target = (c) => (c.named ? Math.min(list.length, Math.floor(random() * list.length) + 1) : null);
+  const list = players.map((p, i) => {
+    const name = p.name?.trim() || i + 1 + '번'; // 이름을 비우면 번호로 부른다
+    return { ...p, id: p.id ?? 'p' + (i + 1), num: i + 1, name, photo: p.photo ?? null, position: 0, skipTurns: 0 };
+  });
+  const target = (c) => (!c.named ? null : c.target >= 1 && c.target <= list.length ? c.target : pickNumber(list.length, random));
   return {
     mapId,
     board: board.map((c, i) => ({ index: i, type: c.type, value: c.value ?? null })),
@@ -58,6 +72,7 @@ export function createGame({
     used: { mission: [], penalty: [] }, // 이번 판에 뽑은 카드 id
     missionSeconds,
     skipped: [], // 이번 차례가 오기 전에 쉬어서 건너뛴 사람 [{ playerId, left }]
+    started: false, // 대기실에서 "게임 시작"을 눌렀는지
     ...noCard,
   };
 }
@@ -72,7 +87,7 @@ const noCard = {
   effect: null, // { kind: 'forward' | 'back' | 'rest' | 'act', playerId, value, from?, to?, path? }
 };
 
-// 한 판 시작: 진행 순서를 랜덤으로 섞고, 모두 출발 칸에서 쉬는 턴 없이 시작한다.
+// 한 판 준비: 진행 순서를 랜덤으로 섞고, 모두 출발 칸에서 쉬는 턴 없이 시작한다.
 // 대기실에 들어올 때, "다시 섞기", "한 판 더" 모두 이 함수를 부른다.
 // 참가자 번호와 지명 번호는 방을 만들 때 정한 그대로이고, 카드는 이번 판에 하나도 안 쓴 상태가 된다.
 export function startGame(room, random = Math.random) {
@@ -87,8 +102,15 @@ export function startGame(room, random = Math.random) {
     winnerId: null,
     used: { mission: [], penalty: [] },
     skipped: [],
+    started: false,
   };
 }
+
+// 대기실에서 "게임 시작"을 눌렀을 때
+export const beginGame = (room) => ({ ...room, started: true });
+
+// 저장된 방이 어디까지 갔는지: 'ready' 아직 시작 전 · 'playing' 하는 중 · 'done' 끝남
+export const roomStatus = (room) => (room.phase === 'finished' ? 'done' : room.started ? 'playing' : 'ready');
 
 // 뒤에서부터 한 자리씩, 아직 안 정해진 것 중 하나를 골라 넣는다. 모든 순서가 나올 가능성이 같다.
 function shuffle(list, random) {

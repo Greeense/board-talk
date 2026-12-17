@@ -1,7 +1,8 @@
 // 게임 화면. 대기실에서 순서를 섞은 방(start)을 받아 한 판을 진행하고, 골인하면 끝난 방을 onFinish로 돌려준다.
+// 방이 바뀔 때마다 곧바로 onSave로 저장한다 (움직임을 보여 주기 전에). 그래서 언제 껐다 켜도 그 자리에서 이어진다(resume).
 // 왼쪽 순서 목록, 가운데 3D 보드판, 그 위에 겹친 버튼과 팝업.
 // 규칙은 game.js가 정하고, 3D 장면(BoardScene)과 주사위(DiceView)는 그 결과를 보여 주기만 한다.
-import { html, useState, useRef, wait } from '../lib.js';
+import { html, useState, useRef, useEffect, wait } from '../lib.js';
 import {
   rollDice, applyCell, dealCards, pickCard, nextTurn,
   currentPlayer, playerById, goalIndex, deckOf, cardById,
@@ -15,6 +16,8 @@ import { CardPicker, SHUFFLE_MS, FLIP_MS } from '../components/CardPicker.js';
 import { MissionPopup } from '../components/MissionPopup.js';
 import { EffectPopup, effectNotice, restingNotice } from '../components/EffectPopup.js';
 import { GoalPopup } from '../components/GoalPopup.js';
+import { AskPopup } from '../components/AskPopup.js';
+import { HomeIcon } from '../components/icons.js';
 import { KINDS, kindVars } from '../components/kinds.js';
 
 const INTRO_MS = 2000; // 시작할 때 맵 전체를 보여 주는 시간
@@ -29,9 +32,12 @@ const CardIcon = () => html`
   </svg>
 `;
 
-export function Game({ map, cells, people, start, quality, debug, onFinish }) {
+// 저장된 방의 말은 이미 옮겨져 있다. 효과(앞으로·뒤로)를 보여 주던 중이었으면 옮기기 전 칸에 세워 두고 다시 보여 준다.
+const heldAt = (room) => (room.phase === 'effect' && room.effect.path ? { [room.effect.playerId]: room.effect.from } : {});
+
+export function Game({ map, start, quality, debug, onSave, onFinish, onExit }) {
   const [room, setRoom] = useState(start);
-  const [live, setLive] = useState({}); // 말이 움직이는 동안의 칸 번호
+  const [live, setLive] = useState(() => heldAt(start)); // 말이 움직이는 동안의 칸 번호
   const [dice, setDice] = useState(null); // 주사위 창: null | { phase: 'ready' | 'rolling' | 'result', value }
   // 카드 창: null | { step: 'draw'(뽑기 팝업) | 'later'(X로 닫아 둠) | 'shuffle' | 'pick' | 'flip', picked }
   const [card, setCard] = useState(null);
@@ -41,18 +47,33 @@ export function Game({ map, cells, people, start, quality, debug, onFinish }) {
   const [intro, setIntro] = useState(true);
   const [busy, setBusy] = useState(true); // 시작 소개나 말 이동 중에는 주사위 버튼을 숨김
   const [goalShown, setGoalShown] = useState(false);
+  const [leaving, setLeaving] = useState(false); // "홈으로 나갈까요?" 창
   const sceneRef = useRef(null);
   const diceRef = useRef(null);
   const roomRef = useRef(room);
   roomRef.current = room;
   const forceRef = useRef(null); // 확인용(#debug): 다음 주사위 숫자 정하기
   const forceCardsRef = useRef(null); // 확인용(#debug): 다음에 펼칠 카드 3장 정하기
+  const goneRef = useRef(false); // 게임 화면을 나갔는지
+  useEffect(() => () => void (goneRef.current = true), []);
 
+  // 기다리는 사이에 화면을 나갔으면 거기서 멈춘다 (뒤에 이어질 일을 하지 않는다)
+  const pause = async (ms) => {
+    await wait(ms);
+    if (goneRef.current) await new Promise(() => {});
+  };
+  const keep = (next) => {
+    if (!goneRef.current) onSave(next);
+    return next;
+  };
+
+  const people = room.players;
   const me = currentPlayer(room);
-  const personOf = (id) => people.find((p) => p.id === id);
+  const personOf = (id) => playerById(room, id);
   const positions = Object.fromEntries(room.players.map((p) => [p.id, live[p.id] ?? p.position]));
   const skips = Object.fromEntries(room.players.map((p) => [p.id, p.skipTurns]));
   const finished = room.phase === 'finished';
+  const resumed = start.lastRoll !== null; // 새 판이 아니라 하던 판을 이어서 하는 중인지
   const inMission = room.phase === 'mission';
   const popupOpen = !!dice || !!notice || inMission || (!!card && card.step !== 'later');
 
@@ -61,15 +82,24 @@ export function Game({ map, cells, people, start, quality, debug, onFinish }) {
     sceneRef.current = scene;
     scene.overview();
     scene.snap();
-    setTimeout(() => {
-      if (sceneRef.current !== scene) return;
-      const first = currentPlayer(roomRef.current);
-      scene.setTurn(first.id);
-      scene.follow(first.id);
+    pause(INTRO_MS).then(() => {
+      const turn = currentPlayer(start).id;
+      scene.setTurn(turn);
+      scene.follow(turn);
       setOverview(false);
       setIntro(false);
-      setBusy(false);
-    }, INTRO_MS);
+      resume(start);
+    });
+  };
+
+  // 저장된 때에 하던 일부터 이어서 한다. 새로 시작한 판이면 'waiting'이라 주사위 버튼만 뜬다.
+  const resume = (now) => {
+    if (now.phase === 'waiting') setBusy(false);
+    else if (now.phase === 'moving') arrive(now);
+    else if (now.phase === 'cardReady') setCard({ step: 'draw' });
+    else if (now.phase === 'cardPicking') setCard({ step: 'pick' });
+    else if (now.phase === 'effect') playEffect(now);
+    // 'mission'이면 미션 팝업이 끝나는 시각을 보고 남은 시간부터 저절로 뜬다
   };
 
   // "주사위 굴리기" 버튼: 전체보기 중이었으면 차례로 돌아가고, 주사위 창을 연다
@@ -91,20 +121,25 @@ export function Game({ map, cells, people, start, quality, debug, onFinish }) {
     const before = roomRef.current;
     const who = currentPlayer(before);
     const r = rollDice(before, forced ? () => (forced - 1) / 6 + 0.01 : Math.random);
+    keep(r.room);
     setDice({ phase: 'rolling', value: r.value });
     await diceRef.current?.roll(r.value);
     setDice({ phase: 'result', value: r.value });
     await diceRef.current?.showFront();
-    await wait(RESULT_MS);
+    await pause(RESULT_MS);
     setDice(null);
     setBusy(true);
     await walk(who.id, r.path);
     if (r.room.phase === 'finished') return finish(r.room);
-    setRoom(r.room);
+    return arrive(r.room);
+  };
+
+  // 도착한 칸의 효과
+  const arrive = async (there) => {
+    setRoom(there);
     setLive({});
-    await wait(ARRIVE_MS);
-    // 도착한 칸의 효과
-    const next = applyCell(r.room);
+    await pause(ARRIVE_MS);
+    const next = keep(applyCell(there));
     if (next.phase === 'cardReady') {
       setRoom(next);
       setCard({ step: 'draw' });
@@ -129,14 +164,14 @@ export function Game({ map, cells, people, start, quality, debug, onFinish }) {
     scene.setTurn(null);
     scene.overview();
     setOverview(true);
-    await wait(1200);
+    await pause(1200);
     setGoalShown(true);
   };
 
   // 차례 넘기기: 쉬는 사람은 "쉬는 중"을 잠깐 보여 주고 건너뛴다
   const endTurn = async (done) => {
     const scene = sceneRef.current;
-    const next = nextTurn(done);
+    const next = keep(nextTurn(done));
     setRoom(next);
     setLive({});
     setOverview(false);
@@ -145,7 +180,7 @@ export function Game({ map, cells, people, start, quality, debug, onFinish }) {
       scene.follow(s.playerId);
       setRestingId(s.playerId);
       setNotice(restingNotice(personOf(s.playerId), s.left));
-      await wait(EFFECT_MS);
+      await pause(EFFECT_MS);
     }
     setNotice(null);
     setRestingId(null);
@@ -166,12 +201,12 @@ export function Game({ map, cells, people, start, quality, debug, onFinish }) {
     if (e.kind === 'act') return undefined;
     sceneRef.current.follow(e.playerId);
     setOverview(false);
-    await wait(EFFECT_MS);
+    await pause(EFFECT_MS);
     setNotice(null);
     if (e.path?.length) {
       await walk(e.playerId, e.path);
       if (next.phase === 'finished') return finish(next);
-      await wait(ARRIVE_MS);
+      await pause(ARRIVE_MS);
     }
     return endTurn(next);
   };
@@ -197,17 +232,17 @@ export function Game({ map, cells, people, start, quality, debug, onFinish }) {
       dealt.cardChoices = forceCardsRef.current;
       forceCardsRef.current = null;
     }
-    setRoom(dealt);
+    setRoom(keep(dealt));
     setCard({ step: 'shuffle' });
-    await wait(SHUFFLE_MS);
+    await pause(SHUFFLE_MS);
     setCard({ step: 'pick' });
   };
 
-  // 한 장 고르기: 카드를 뒤집어 보여 준 뒤 적용한다 (미션 60초는 미션 팝업이 뜰 때부터 센다)
+  // 한 장 고르기: 카드를 뒤집어 보여 준 뒤 적용한다 (미션 60초는 다 뒤집고 미션 팝업이 뜰 때부터 센다)
   const pick = async (index) => {
+    const next = keep(pickCard(roomRef.current, index, Date.now() + FLIP_MS));
     setCard({ step: 'flip', picked: index });
-    await wait(FLIP_MS);
-    const next = pickCard(roomRef.current, index);
+    await pause(FLIP_MS);
     setCard(null);
     if (next.phase === 'mission') setRoom(next);
     else playEffect(next);
@@ -235,13 +270,23 @@ export function Game({ map, cells, people, start, quality, debug, onFinish }) {
   return html`
     <div className="game">
       <aside className="side">
-        <${Brand} sub=${map.name + ' · ' + people.length + '명'} />
+        <${Brand} sub=${room.title + ' · ' + people.length + '명'} />
         <${TurnList} people=${room.order.map(personOf)} positions=${positions} skips=${skips} currentId=${finished ? null : me.id} restingId=${restingId} goal=${goalIndex(room)} />
       </aside>
 
       <main className="board-area" aria-label="보드판">
-        <${BoardView} map=${map} cells=${cells} people=${people} quality=${quality} onReady=${onReady} />
-        ${intro && html`<div className="toast">게임 시작! 첫 차례는 ${me.name}님</div>`}
+        <${BoardView}
+          map=${map}
+          cells=${start.board}
+          people=${start.players.map((p) => ({ ...p, position: heldAt(start)[p.id] ?? p.position }))}
+          quality=${quality}
+          onReady=${onReady}
+        />
+        ${intro && html`<div className="toast">${resumed ? '이어서 해요! 지금은 ' + me.name + '님 차례' : '게임 시작! 첫 차례는 ' + me.name + '님'}</div>`}
+        ${!finished &&
+        html`<button type="button" className="btn btn-white map-btn exit-btn" onClick=${() => setLeaving(true)} disabled=${popupOpen}>
+          <${HomeIcon} size=${46} />나가기
+        </button>`}
         ${!intro &&
         !finished &&
         html`<button type="button" className="btn btn-white map-btn" onClick=${toggleOverview} disabled=${popupOpen}>
@@ -278,6 +323,7 @@ export function Game({ map, cells, people, start, quality, debug, onFinish }) {
         onPick=${pick}
       />`}
       ${inMission &&
+      !intro &&
       html`<${MissionPopup}
         key=${room.missionEndsAt}
         card=${room.drawnCard}
@@ -289,6 +335,15 @@ export function Game({ map, cells, people, start, quality, debug, onFinish }) {
         onEnd=${() => endTurn(roomRef.current)}
       />`}
       ${notice && html`<${EffectPopup} notice=${notice} onDone=${finishAct} />`}
+      ${leaving &&
+      html`<${AskPopup}
+        title="홈으로 나갈까요?"
+        text=${room.id ? '여기까지 저장돼 있어요. 홈의 "이어 하기"에서 다시 열 수 있어요.' : '시험용 게임이라 저장되지 않아요.'}
+        yes="나가기"
+        no="계속 하기"
+        onYes=${onExit}
+        onClose=${() => setLeaving(false)}
+      />`}
       ${goalShown && html`<${GoalPopup} person=${personOf(room.winnerId)} onNext=${() => onFinish(roomRef.current)} />`}
     </div>
   `;

@@ -12,11 +12,12 @@ export const CELL_LOOK = {
 };
 
 export function cellLabel(cell) {
+  if (cell.label !== undefined) return cell.label; // 홈 화면 장식처럼 이름을 따로 정한 칸
   switch (cell.type) {
     case 'start': return '출발';
     case 'goal': return '골인';
     case 'mission': return '미션';
-    case 'forward': return '앞으로 ' + cell.value;
+    case 'forward': return '앞으로' + (cell.value ? ' ' + cell.value : '');
     default: return '벌칙';
   }
 }

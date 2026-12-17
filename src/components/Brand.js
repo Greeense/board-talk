@@ -15,7 +15,7 @@ export function Brand({ sub }) {
     <div className="brand">
       <span className="brand-badge"><${DiceIcon} /></span>
       <span>
-        <b>수다 보드게임</b>
+        <b>Cheer Cup!</b>
         <small>${sub}</small>
       </span>
     </div>

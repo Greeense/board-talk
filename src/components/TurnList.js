@@ -9,7 +9,7 @@ export function Medal({ person, size = 64 }) {
     borderColor: person.base,
     fontSize: Math.round(size * 0.46) + 'px',
   };
-  return html`<span className="medal" style=${style}>${person.photo ? '' : person.initial}</span>`;
+  return html`<span className="medal" style=${style}>${person.photo ? '' : [...person.name][0]}</span>`;
 }
 
 // people: 진행 순서대로 늘어놓은 참가자, skips: 사람마다 앞으로 쉴 턴 수, restingId: 지금 "쉬는 중"이라고 알려 주는 사람

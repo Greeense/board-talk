@@ -1,0 +1,428 @@
+/* 방 만들기: 왼쪽에 제목·비밀번호·맵·카드 설정, 오른쪽에 참가자 8자리. 컵 고르기 창과 카드 설정 창도 여기. */
+
+.create {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 56px;
+  padding: 44px 56px 48px;
+}
+.create-side {
+  width: 620px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.field-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 36px;
+}
+.field-box small {
+  margin-left: 12px;
+  font-size: 28px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.map-tiles {
+  display: flex;
+  gap: 16px;
+}
+.map-tile {
+  position: relative;
+  flex: 1;
+  padding: 0 0 10px;
+  border: 4px solid #c9d0dc;
+  border-radius: 24px;
+  background: #ffffff;
+  font-size: 30px;
+  overflow: hidden;
+  cursor: pointer;
+}
+.map-tile.is-on {
+  border-color: var(--red);
+  background: var(--red-tint);
+  color: var(--red-dark);
+  font-weight: 700;
+}
+.map-tile svg {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+}
+.map-tile:disabled {
+  cursor: default;
+}
+.map-tile:disabled svg,
+.map-tile:disabled span {
+  opacity: 0.4;
+}
+.map-tile small {
+  position: absolute;
+  left: 50%;
+  top: 24px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 4px 16px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 26px;
+  white-space: nowrap;
+}
+
+.card-buttons {
+  display: flex;
+  gap: 20px;
+}
+.card-buttons .btn {
+  flex: 1;
+  height: 108px;
+  border-radius: 28px;
+  font-size: 34px;
+  font-weight: 700;
+  gap: 16px;
+}
+/* 카드 뒷면 모양 표시 (미션 파랑, 벌칙 주황) */
+.card-mark {
+  flex: none;
+  width: 34px;
+  height: 48px;
+  border-radius: 8px;
+  background: var(--kind);
+  box-shadow: inset 0 0 0 4px var(--kind), inset 0 0 0 7px rgba(255, 255, 255, 0.85);
+}
+
+.create-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.people-head {
+  height: 100px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.people-head h2 {
+  margin: 0;
+  font-size: 56px;
+  white-space: nowrap;
+}
+.people-head p {
+  flex: 1;
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.35;
+  color: var(--muted);
+  word-break: keep-all;
+  text-wrap: balance;
+}
+.people-head .is-problem {
+  color: var(--red-dark);
+  font-weight: 700;
+}
+.stepper {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 100px;
+  border: 3px solid #c9d0dc;
+  border-radius: 28px;
+  background: #ffffff;
+}
+.stepper button {
+  width: 100px;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 64px;
+  line-height: 1;
+  cursor: pointer;
+}
+.stepper button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.stepper b {
+  min-width: 104px;
+  font-size: 50px;
+  text-align: center;
+}
+
+.people {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(4, 1fr);
+  gap: 20px;
+}
+.people li {
+  min-width: 0;
+  min-height: 0;
+}
+.person {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px 0 24px;
+  border-radius: 32px;
+  border: 3px solid var(--line);
+  background: #ffffff;
+}
+.person-num {
+  position: absolute;
+  left: 14px;
+  top: 12px;
+  z-index: 1;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 30px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.person-photo {
+  width: 112px;
+  height: 112px;
+  flex: none;
+  padding: 0;
+  border: 4px dashed #a3abba;
+  border-radius: 50%;
+  background: #f4f6fa center / cover no-repeat;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.person-photo.has-photo {
+  border-style: solid;
+  border-width: 6px;
+}
+.person-name {
+  flex: 1;
+  min-width: 0;
+  height: 92px;
+  padding: 0 14px;
+  font-size: 36px;
+}
+.person-cup {
+  width: 124px;
+  height: 132px;
+  flex: none;
+  padding: 0;
+  border: none;
+  border-radius: 28px;
+  background: #eaf4e4;
+  overflow: hidden;
+  cursor: pointer;
+}
+.cup-picture,
+.cup-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.person-add {
+  width: 100%;
+  height: 100%;
+  border: 4px dashed #c9d0dc;
+  border-radius: 32px;
+  background: none;
+  color: var(--muted);
+  font-size: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  cursor: pointer;
+}
+.create-btn {
+  flex: none;
+  height: 132px;
+  margin-bottom: 10px;
+  border-radius: 34px;
+  font-size: 60px;
+  font-weight: 700;
+}
+
+/* 컵 고르기 창 */
+.cup-dialog {
+  width: 1640px;
+  height: 920px;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 48px;
+  padding: 48px 56px 56px 48px;
+  text-align: left;
+}
+.cup-view {
+  width: 600px;
+  height: 100%;
+  flex: none;
+  border-radius: 36px;
+  background: #e6f1fb;
+}
+.cup-options {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.cup-options h2 {
+  margin: 6px 110px 0 0;
+  font-size: 64px;
+  line-height: 1.2;
+}
+.cup-options h3 {
+  margin: 0 0 18px;
+  font-size: 40px;
+}
+.cup-options h3 small {
+  margin-left: 14px;
+  font-size: 30px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.cup-colors {
+  display: flex;
+  justify-content: space-between;
+}
+.cup-color {
+  width: 100px;
+  height: 100px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 40px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cup-color.is-on {
+  box-shadow: 0 0 0 6px #ffffff, 0 0 0 12px var(--ink);
+}
+.cup-drinks {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+.cup-drink {
+  height: 92px;
+  padding: 0 8px;
+  border: 4px solid transparent;
+  border-radius: 24px;
+  background: var(--page);
+  font-size: 33px;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  cursor: pointer;
+}
+.cup-drink i {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid rgba(31, 36, 48, 0.2);
+}
+.cup-drink.is-on {
+  border-color: var(--ink);
+  background: #ffffff;
+  font-weight: 700;
+}
+.cup-photo {
+  display: flex;
+  gap: 20px;
+}
+.cup-photo .btn {
+  height: 116px;
+  padding: 0 36px;
+  border-radius: 30px;
+  font-size: 40px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.cup-photo .btn-red {
+  flex: 1;
+}
+
+/* 카드 설정 창: 30장을 15장씩 두 표로 */
+.cards-dialog {
+  width: 1800px;
+  gap: 16px;
+  padding: 40px 48px 44px;
+}
+.cards-dialog h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font-size: 60px;
+}
+.cards-dialog p {
+  margin: 0;
+  font-size: 30px;
+  color: var(--muted);
+}
+.cards-tables {
+  align-self: stretch;
+  display: flex;
+  gap: 36px;
+  margin-top: 8px;
+}
+.cards-table {
+  flex: 1;
+  border-collapse: collapse;
+  font-size: 30px;
+  text-align: left;
+}
+.cards-table th {
+  height: 52px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 28px;
+}
+.cards-table td {
+  height: 46px;
+  padding: 0;
+  border-bottom: 2px solid var(--line);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.cards-table tr > :first-child,
+.cards-table tr > :last-child {
+  width: 90px;
+  text-align: center;
+}
+.cards-table td:first-child,
+.cards-table td:last-child {
+  color: var(--muted);
+}
+.cards-table td b {
+  padding: 2px 18px;
+  border-radius: 999px;
+  background: var(--red-tint);
+  color: var(--red-dark);
+}

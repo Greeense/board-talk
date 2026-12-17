@@ -44,7 +44,7 @@ export function cellTexture(cell, [w, h], renderer) {
   ctx.font = 'bold 64px ' + FONT;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText(String(cell.index), 34, 22);
+  ctx.fillText(String(cell.index ?? ''), 34, 22);
   const label = cellLabel(cell);
   ctx.fillStyle = lk.fg;
   ctx.textAlign = 'center';
@@ -79,7 +79,7 @@ export function medalTexture(player, renderer, onUpdate) {
       ctx.font = 'bold 150px ' + FONT;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(player.initial, S / 2, S / 2 + 10);
+      ctx.fillText([...player.name][0], S / 2, S / 2 + 10);
     }
     ctx.restore();
     ctx.beginPath();

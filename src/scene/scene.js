@@ -2,7 +2,8 @@
 // 규칙은 모른다. game.js가 정한 결과(말 위치, 차례)를 받아서 그리기만 한다.
 import * as THREE from 'three';
 import { buildBoard } from './board.js';
-import { createPawn, PAWN_RADIUS } from './pawn.js';
+import { createCupPawn, CUP_MEDAL_RADIUS } from './cup.js';
+import { addLights } from './light.js';
 import { TURN_RING } from './looks.js';
 
 const STEP_TIME = 0.4; // 한 칸 점프 시간 (초)
@@ -14,21 +15,24 @@ const EASE_RATE = 4.5; // 카메라가 따라가는 빠르기 (약 0.7초에 거
 
 const smooth = (t) => t * t * (3 - 2 * t);
 
-// 한 칸에 말이 많으면 말을 조금 작게 그린다 (메달이 서로 덜 가리게)
-function crowdSize(n) {
-  return n <= 2 ? 1 : n <= 4 ? 0.85 : 0.72;
+// 한 칸에 말이 많으면 말을 조금 작게 그린다 (컵과 메달이 서로 덜 가리게)
+const SMALLEST = 0.68;
+export function crowdSize(n) {
+  return n <= 1 ? 1 : n === 2 ? 0.9 : n <= 4 ? 0.8 : SMALLEST;
 }
+// 얼마나 붐비나: 0 혼자 ~ 1 가장 작게 그릴 때
+export const crowding = (size) => Math.min(1, Math.max(0, (1 - size) / (1 - SMALLEST)));
 
 // 한 칸에 말 여러 개가 있을 때 자리 (칸 가운데 기준).
-// 3개부터는 뒷줄·앞줄 두 줄로 놓고 앞줄을 반 칸 비켜서, 뒷줄 메달이 앞줄 메달 사이로 보이게 한다.
-function slotOffsets(n) {
+// 2개는 어긋나게 나란히 (손잡이가 옆 컵에 안 닿게). 3개부터는 뒷줄·앞줄 두 줄로 놓고
+// 앞줄을 반 칸 비켜서, 뒷줄 얼굴이 앞줄 메달 사이로 보이게 한다.
+export function slotOffsets(n) {
   if (n <= 1) return [[0, 0]];
-  if (n === 2) return [[-PAWN_RADIUS * 1.15, 0], [PAWN_RADIUS * 1.15, 0]];
-  const r = PAWN_RADIUS * crowdSize(n);
+  if (n === 2) return [[-0.62, -0.22], [0.58, 0.22]];
   const back = Math.ceil(n / 2);
   const front = n - back;
-  const s = Math.min(r * 2.3, 2.2 / back);
-  const z = 0.42;
+  const s = back === 2 ? 1.14 : back === 3 ? 0.84 : 0.66;
+  const z = 0.52;
   const row = (cnt, shift, zz) => Array.from({ length: cnt }, (_, k) => [(k - (cnt - 1) / 2) * s + shift, zz]);
   return [...row(back, -s / 4, -z), ...row(front, back === front ? s / 4 : 0, z)];
 }
@@ -47,34 +51,37 @@ export class BoardScene {
     this.scene.fog = new THREE.Fog(map.sky, 45, 110);
     this.camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.5, 300);
 
-    this.scene.add(new THREE.HemisphereLight('#FFFFFF', '#7FA36F', 1.6));
-    const sun = new THREE.DirectionalLight('#FFFFFF', 2.2);
-    sun.position.set(-9, 22, 14);
-    sun.castShadow = quality !== 'low';
-    sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 70 });
-    sun.shadow.bias = -0.0004;
-    sun.shadow.normalBias = 0.03;
-    this.scene.add(sun);
+    addLights(this.scene, { quality });
 
     this.board = buildBoard(map, board, this.renderer);
     this.scene.add(this.board.group);
 
     // 지금 차례 표시: 말 발밑의 빨간 고리
     this.ring = new THREE.Mesh(
-      new THREE.RingGeometry(PAWN_RADIUS * 1.25, PAWN_RADIUS * 1.6, 40),
+      new THREE.RingGeometry(0.66, 0.82, 40),
       new THREE.MeshBasicMaterial({ color: TURN_RING, transparent: true, opacity: 0.9, depthWrite: false }),
     );
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.visible = false;
     this.scene.add(this.ring);
 
+    // 차례인 사람 이름표 위에서 까딱거리는 세모. 말이 많아서 발밑 고리가 안 보일 때도 누구 차례인지 보인다.
+    this.arrow = new THREE.Group();
+    [['#FFFFFF', 0.27, 0], [TURN_RING, 0.19, 0.01]].forEach(([color, r, z]) => {
+      const tri = new THREE.Mesh(new THREE.CircleGeometry(r, 3, -Math.PI / 2), new THREE.MeshBasicMaterial({ color }));
+      tri.position.z = z;
+      this.arrow.add(tri);
+    });
+    this.arrow.visible = false;
+    this.scene.add(this.arrow);
+
     this.order = players.map((p) => p.id);
     this.pawns = new Map();
     players.forEach((p) => {
-      const pawn = createPawn(p, this.renderer);
+      const pawn = createCupPawn(p, this.renderer, quality);
       pawn.cell = p.position ?? 0;
       pawn.anim = null;
+      pawn.arms = 0;
       this.pawns.set(p.id, pawn);
       this.scene.add(pawn.root);
     });
@@ -164,6 +171,7 @@ export class BoardScene {
   setTurn(id) {
     this.turnId = id;
     this.ring.visible = !!id;
+    this.arrow.visible = !!id;
   }
 
   // 칸 번호 목록(path)을 따라 한 칸씩 폴짝 이동. onStep(칸 번호)은 한 칸 도착할 때마다.
@@ -243,11 +251,14 @@ export class BoardScene {
 
     // 같은 칸에 말이 많을수록 조금 작게 (부드럽게 바뀜)
     const grow = 1 - Math.exp(-dt * 10);
+    const far = THREE.MathUtils.clamp((this.view.dist - FOLLOW.dist) / Math.max(1, this.overviewDist - FOLLOW.dist), 0, 1);
     for (const pawn of this.pawns.values()) {
       let n = 0;
       for (const other of this.pawns.values()) if (other.cell === pawn.cell) n++;
       const cur = pawn.root.scale.x;
-      pawn.root.scale.setScalar(cur + (crowdSize(n) - cur) * grow);
+      const size = cur + (crowdSize(n) - cur) * grow;
+      pawn.root.scale.setScalar(size);
+      pawn.fit(crowding(size), far);
     }
 
     for (const pawn of this.pawns.values()) {
@@ -268,10 +279,20 @@ export class BoardScene {
       }
     }
 
+    // 팔과 눈: 점프할 때 팔을 번쩍 들고, 차례인 사람은 팔을 살랑살랑 흔든다. 가끔 눈을 깜빡인다.
+    for (const [id, pawn] of this.pawns) {
+      const a = pawn.anim;
+      const want = a && a.height > 0 ? 4 * a.t * (1 - a.t) : id === this.turnId ? 0.28 + 0.28 * Math.sin(now * 5) : 0;
+      pawn.arms += (want - pawn.arms) * (1 - Math.exp(-dt * 18));
+      pawn.raiseArms(pawn.arms);
+      pawn.blink(now);
+    }
+
     // 차례 고리
     if (this.turnId) {
       const p = this.pawns.get(this.turnId);
       this.ring.position.set(p.root.position.x, p.root.position.y + 0.01, p.root.position.z);
+      this.ring.scale.setScalar(p.root.scale.x);
       this.ring.material.opacity = 0.65 + 0.3 * Math.sin(now * 4);
     }
 
@@ -285,6 +306,14 @@ export class BoardScene {
 
     // 메달은 늘 카메라 쪽을 본다
     for (const pawn of this.pawns.values()) pawn.medal.quaternion.copy(this.camera.quaternion);
+    if (this.turnId) {
+      const { root, hop, medal } = this.pawns.get(this.turnId);
+      const size = root.scale.x * medal.scale.x;
+      const up = new THREE.Vector3(0, CUP_MEDAL_RADIUS + 0.28 + 0.07 * Math.sin(now * 5), 0.1).multiplyScalar(size);
+      this.arrow.quaternion.copy(this.camera.quaternion);
+      this.arrow.scale.setScalar(size);
+      this.arrow.position.copy(medal.position).add(hop.position).multiplyScalar(root.scale.x).add(root.position).add(up.applyQuaternion(this.camera.quaternion));
+    }
 
     this.renderer.render(this.scene, this.camera);
   }
@@ -295,6 +324,10 @@ export class BoardScene {
     this.board.dispose();
     this.ring.geometry.dispose();
     this.ring.material.dispose();
+    this.arrow.children.forEach((tri) => {
+      tri.geometry.dispose();
+      tri.material.dispose();
+    });
     this.renderer.dispose();
     this.renderer.forceContextLoss(); // "한 판 더"를 할 때마다 그림판이 쌓이지 않게
   }

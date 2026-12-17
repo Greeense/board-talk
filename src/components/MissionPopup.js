@@ -27,7 +27,7 @@ export function MissionPopup({ card, cell, drawer, doer, endsAt, seconds, onEnd 
       <div className="dialog mission-dialog" role="dialog" aria-label="미션">
         <span className="chip" style=${chipStyle('mission')}>${cell}번 칸 · ${named ? drawer.name + '님이 뽑은 미션' : '미션'}</span>
         ${named && html`<span className="named"><${Medal} person=${doer} size=${72} />${whoText(doer)}</span>`}
-        <p className="mission-talk">${doer.name}님이 ${seconds === 60 ? '1분' : seconds + '초'} 동안 이야기해요</p>
+        <p className="mission-talk">${doer.name}님이 ${seconds === 60 ? '1분' : seconds + '초'} 동안 미션을 해요</p>
         <h2 className="mission-topic">${card.text}</h2>
         <div className="mission-timer">
           <svg viewBox="0 0 200 200" aria-hidden="true">

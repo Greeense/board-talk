@@ -1,8 +1,8 @@
 // 결과 화면: 1등을 크게, 그 옆에 2등부터 등수와 골까지 남은 칸. 순위는 game.js의 rankPlayers가 정한다.
-// "로비로" 버튼은 로비를 만드는 4단계에서 더한다.
 import { html } from '../lib.js';
-import { rankPlayers } from '../game/game.js';
+import { rankPlayers, playerById } from '../game/game.js';
 import { Medal } from '../components/TurnList.js';
+import { fitSize } from '../components/fit.js';
 
 const TrophyIcon = () => html`
   <svg width="150" height="150" viewBox="0 0 24 24" fill="none" stroke="#C99700" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -11,8 +11,8 @@ const TrophyIcon = () => html`
   </svg>
 `;
 
-export function Result({ room, people, onAgain }) {
-  const personOf = (id) => people.find((p) => p.id === id);
+export function Result({ room, onAgain, onExit }) {
+  const personOf = (id) => playerById(room, id);
   const [first, ...rest] = rankPlayers(room);
   const winner = personOf(first.playerId);
 
@@ -21,9 +21,12 @@ export function Result({ room, people, onAgain }) {
       <section className="winner" aria-label="1등">
         <${TrophyIcon} />
         <${Medal} person=${{ ...winner, base: '#C99700' }} size=${300} />
-        <h1>${winner.name}님 1등!</h1>
+        <h1 style=${fitSize(winner.name + '님 1등!', 124, 780)}>${winner.name}님 1등!</h1>
         <span className="goal-chip">가장 먼저 골인</span>
-        <button type="button" className="btn btn-red again-btn" onClick=${onAgain}>한 판 더</button>
+        <div className="result-buttons">
+          <button type="button" className="btn btn-white" onClick=${onExit}>홈으로</button>
+          <button type="button" className="btn btn-red" onClick=${onAgain}>한 판 더</button>
+        </div>
       </section>
 
       <section className="ranking" aria-label="이번 판 순위">
@@ -36,7 +39,7 @@ export function Result({ room, people, onAgain }) {
               <li key=${r.playerId}>
                 <b className="rank-num">${r.rank}등</b>
                 <${Medal} person=${p} size=${80} />
-                <b className="rank-name">${p.name}</b>
+                <b className="rank-name" style=${fitSize(p.name, 54, 240)}>${p.name}</b>
                 <span className="rank-left">
                   <small>${r.position === 0 ? '출발' : r.position + '번 칸'}</small>
                   <b>${r.left}칸 남음</b>

@@ -3,6 +3,7 @@ import { html, useEffect, useRef } from '../lib.js';
 import { BoardScene } from '../scene/scene.js';
 import { pixelRatio, onStageResize } from '../stage.js';
 
+// people의 position이 말이 처음 서 있는 칸이다 (이어 하기면 저장된 칸)
 export function BoardView({ map, cells, people, quality, onReady }) {
   const boxRef = useRef(null);
   const canvasRef = useRef(null);

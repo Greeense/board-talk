@@ -1,12 +1,16 @@
 // 3D 컵 말: 눈 달린 컵 + 팔다리. 컵 색과 담긴 내용물(drink)을 사람마다 다르게 할 수 있다.
 // 모두 간단한 도형을 코드로 만든다. 움직이지 않는 부분은 한 덩어리로 합쳐서 가볍게 그린다.
-// 돌려주는 모양은 pawn.js의 createPawn과 같고(root, hop, medal, dispose), 팔 들기와 눈 깜빡임이 더 있다.
+// 장면은 root(자리), hop(점프), medal(카메라 쪽으로 돌리기)을 옮기고, 팔 들기·눈 깜빡임·자리에 맞추기(fit)를 부른다.
+// 쓰는 곳: 게임(scene.js), 홈 화면 장식(home.js), 컵 고르기(cupView.js)
 import * as THREE from 'three';
 import { medalTexture } from './textures.js';
 
 export const CUP_RADIUS = 0.56; // 컵 가장 넓은 곳의 반지름
 export const CUP_MEDAL_RADIUS = 0.38;
 export const CUP_MEDAL_HEIGHT = 2.42; // 메달 가운데 높이 (컵 머리 위에 떠 있음)
+const MEDAL_DROP = 0.36; // 한 칸에 여럿이 모이면 메달을 이만큼까지 낮춘다 (뒷줄 컵의 얼굴을 덜 가리게)
+const MEDAL_GROW = 0.4; // 맵 전체보기처럼 멀리서 볼 때 메달을 이만큼까지 더 키운다
+const HANDLE_TURN = 1.15; // 붐비면 손잡이를 뒤로 돌린다 (옆 컵을 뚫고 나오지 않게)
 
 const CUP_BOTTOM = 0.6; // 컵 바닥 높이
 const CUP_HEIGHT = 0.76;
@@ -75,13 +79,17 @@ function cupParts(color) {
   for (let i = 0; i <= 12; i++) outer.push(new THREE.Vector2(cupRadius((CURVE * i) / 12), (CURVE * i) / 12));
   outer.push(new THREE.Vector2(CUP_RADIUS, CUP_HEIGHT - 0.03));
   const wall = CUP_RADIUS - 0.03;
-  const handle = new THREE.TorusGeometry(0.2, 0.065, 12, 26, Math.PI * 1.3).rotateZ(-Math.PI * 0.65);
   return [
     part(new THREE.LatheGeometry(outer, 44), color),
     part(new THREE.TorusGeometry(wall, 0.03, 10, 44), color, { at: [0, CUP_HEIGHT - 0.03, 0], rot: [Math.PI / 2, 0, 0] }),
     part(new THREE.LatheGeometry([new THREE.Vector2(wall - 0.025, CUP_HEIGHT - 0.03), new THREE.Vector2(FILL_RADIUS, FILL - 0.04)], 44), inner),
-    part(handle, color, { at: [CUP_RADIUS + 0.06, 0.43, 0] }),
   ];
+}
+
+// 손잡이는 옆 컵을 피해 돌릴 수 있게 따로
+function handleParts(color) {
+  const ring = new THREE.TorusGeometry(0.2, 0.065, 12, 26, Math.PI * 1.3).rotateZ(-Math.PI * 0.65);
+  return [part(ring, color, { at: [CUP_RADIUS + 0.06, 0.43, 0] })];
 }
 
 function faceParts(color) {
@@ -235,14 +243,18 @@ const FILLINGS = {
   ],
 };
 
-// player: { color, base, initial, photo, drink }
-export function createCupPawn(player, renderer) {
+// player: { name, color, base, photo, drink }. quality가 'low'면 빛 계산이 가벼운 재질을 쓴다.
+export function createCupPawn(player, renderer, quality = 'high') {
   const keep = [];
   const own = (x) => (keep.push(x), x);
   const root = new THREE.Group(); // 칸 위 위치 (장면이 옮김)
   const hop = new THREE.Group(); // 점프 높이와 눌림
   root.add(hop);
-  const mat = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0 }));
+  const mat = own(
+    quality === 'low'
+      ? new THREE.MeshLambertMaterial({ vertexColors: true })
+      : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0 }),
+  );
   const mesh = (geo) => {
     const m = new THREE.Mesh(own(geo), mat);
     m.castShadow = true;
@@ -256,6 +268,12 @@ export function createCupPawn(player, renderer) {
   const head = [...cupParts(player.color), ...faceParts(player.color), ...filling];
   head.forEach((x) => x.geo.applyMatrix4(headAt));
   hop.add(mesh(merge([...head, ...bodyParts(player.color, player.base)])));
+
+  const neck = new THREE.Group();
+  neck.applyMatrix4(headAt);
+  const handle = mesh(merge(handleParts(player.color)));
+  neck.add(handle);
+  hop.add(neck);
 
   const eyes = new THREE.Group();
   eyes.position.set(0, EYE_H, 0).applyMatrix4(headAt);
@@ -277,11 +295,34 @@ export function createCupPawn(player, renderer) {
   });
   const raiseArms = (a) => arms.forEach((arm) => (arm.rotation.z = -0.22 + a * 1.15)); // a: 0 내림 ~ 1 번쩍
   raiseArms(0);
-  const blink = (a) => eyes.scale.set(1, 1 - 0.92 * a, 1); // a: 0 뜸 ~ 1 감음
+  // 가끔 눈을 깜빡인다. now: 장면이 시작한 뒤 흐른 시간(초)
+  let nextBlink = null;
+  const blink = (now) => {
+    nextBlink ??= now + 1 + Math.random() * 4;
+    const since = now - nextBlink;
+    const shut = since > 0 && since < 0.16 ? Math.sin((since / 0.16) * Math.PI) : 0;
+    eyes.scale.y = 1 - 0.92 * shut;
+    if (since > 0.16) nextBlink = now + 2 + Math.random() * 4;
+  };
+  // 제자리에서 폴짝. t: 0 뛰기 시작 ~ 1 착지 ~ 1.25 눌렸다 펴짐
+  const jump = (t, height = 0.9) => {
+    const up = t > 0 && t < 1 ? 4 * t * (1 - t) : 0;
+    const squash = Math.max(0, 1 - Math.abs(t - 1.03) / 0.2) * 0.16;
+    hop.position.y = up * height;
+    hop.scale.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5);
+    raiseArms(up);
+  };
 
   // 메달: 사진이나 이름 첫 글자. 컵 머리 위에 떠 있다.
   const medal = new THREE.Group();
-  medal.position.y = CUP_MEDAL_HEIGHT;
+  // crowded: 0 혼자 ~ 1 한 칸에 5명 이상, far: 0 가까이 따라가는 화면 ~ 1 맵 전체보기
+  const fit = (crowded, far = 0) => {
+    const grow = MEDAL_GROW * far * (1 - crowded * 0.7);
+    medal.scale.setScalar(1 + grow);
+    medal.position.y = CUP_MEDAL_HEIGHT - MEDAL_DROP * crowded + CUP_MEDAL_RADIUS * grow;
+    handle.rotation.y = HANDLE_TURN * Math.max(0, (crowded - 0.65) / 0.35);
+  };
+  fit(0);
   const rimMat = own(new THREE.MeshStandardMaterial({ color: player.base, roughness: 0.5 }));
   const rim = new THREE.Mesh(own(new THREE.CylinderGeometry(CUP_MEDAL_RADIUS, CUP_MEDAL_RADIUS, 0.11, 40).rotateX(Math.PI / 2)), rimMat);
   rim.castShadow = true;
@@ -293,5 +334,5 @@ export function createCupPawn(player, renderer) {
   medal.add(rim, face);
   hop.add(medal);
 
-  return { root, hop, medal, raiseArms, blink, dispose: () => keep.forEach((x) => x.dispose()) };
+  return { root, hop, medal, raiseArms, blink, jump, fit, dispose: () => keep.forEach((x) => x.dispose()) };
 }

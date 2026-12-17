@@ -23,19 +23,25 @@
 .winner h1 {
   max-width: 100%;
   margin: 8px 0 0;
-  font-size: 124px;
   line-height: 1.15;
   font-weight: 700;
-  word-break: keep-all;
-  text-wrap: balance;
+  white-space: nowrap;
 }
-.again-btn {
-  width: 560px;
-  height: 150px;
+.result-buttons {
+  display: flex;
+  gap: 28px;
   margin-top: 44px;
+}
+.result-buttons .btn {
+  width: 250px;
+  height: 150px;
   border-radius: 36px;
-  font-size: 64px;
+  font-size: 50px;
   font-weight: 700;
+}
+.result-buttons .btn-red {
+  width: 480px;
+  font-size: 64px;
 }
 
 .ranking {
@@ -87,7 +93,6 @@
 .rank-name {
   flex: 1;
   min-width: 0;
-  font-size: 54px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

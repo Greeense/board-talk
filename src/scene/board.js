@@ -1,5 +1,6 @@
 // 보드판: 잔디 판, 모래색 길, 두께 있는 칸 27개, 골 깃발, 풀숲·나무 장식.
 // 칸 위치·높이·색은 맵 정보(src/data/maps/*.json)에서 가져온다.
+// scenery가 false면 판 밖의 들판과 나무를 그리지 않는다 (홈 화면 장식처럼 판만 보여 줄 때).
 import * as THREE from 'three';
 import { CELL_LOOK } from './looks.js';
 import { cellTexture } from './textures.js';
@@ -45,7 +46,7 @@ function seeded(seed) {
   };
 }
 
-export function buildBoard(map, cells, renderer) {
+export function buildBoard(map, cells, renderer, { scenery = true } = {}) {
   const group = new THREE.Group();
   const [cw, cd] = map.cellSize;
   const B = map.board;
@@ -58,7 +59,7 @@ export function buildBoard(map, cells, renderer) {
   const ground = new THREE.Mesh(keep(new THREE.PlaneGeometry(400, 400)), keep(lambert(map.ground)));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
-  group.add(ground);
+  if (scenery) group.add(ground);
 
   // 잔디 판
   const slab = new THREE.Mesh(keep(slabGeometry(B.width, B.depth, B.thickness, B.radius)), [keep(lambert(B.top)), keep(lambert(B.side))]);
@@ -176,7 +177,7 @@ export function buildBoard(map, cells, renderer) {
     placed++;
   }
   trunks.count = crowns.count = placed;
-  group.add(trunks, crowns);
+  if (scenery) group.add(trunks, crowns);
 
   // 칸 윗면 가운데 (말이 서는 곳)
   const cellTop = (i) => new THREE.Vector3(map.cells[i].x, cellBase(i) + map.cellThickness, map.cells[i].z);

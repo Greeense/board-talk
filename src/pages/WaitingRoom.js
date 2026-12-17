@@ -3,6 +3,8 @@
 import { html, useState, useEffect } from '../lib.js';
 import { Brand } from '../components/Brand.js';
 import { Medal } from '../components/TurnList.js';
+import { BackButton } from '../components/icons.js';
+import { fitSize } from '../components/fit.js';
 
 const MIX_TIMES = 6; // 자리를 바꾸는 횟수
 const MIX_MS = 260; // 한 번 바꾸는 시간 (waiting.css의 transition보다 조금 길게)
@@ -27,7 +29,8 @@ function moveAll(seats) {
   return [...seats.slice(k), ...seats.slice(0, k)];
 }
 
-export function WaitingRoom({ map, room, people, onShuffle, onStart }) {
+export function WaitingRoom({ room, onShuffle, onStart, onExit }) {
+  const people = room.players;
   const [seats, setSeats] = useState(() => people.map((p) => p.id)); // 지금 보이는 자리 순서
   const [mixing, setMixing] = useState(true);
 
@@ -53,7 +56,10 @@ export function WaitingRoom({ map, room, people, onShuffle, onStart }) {
   return html`
     <div className="waiting">
       <section className="waiting-side">
-        <${Brand} sub=${map.name + ' · ' + people.length + '명'} />
+        <div className="waiting-top">
+          <${BackButton} onClick=${onExit} />
+          <${Brand} sub=${room.title + ' · ' + people.length + '명'} />
+        </div>
         <div className="waiting-text" aria-live="polite">
           <h1>${mixing ? html`순서를<br />섞고 있어요` : html`순서가<br />정해졌어요!`}</h1>
           <p>${mixing ? '누가 먼저 굴릴까요?' : '첫 차례는 ' + first.name + '님이에요.'}</p>
@@ -75,9 +81,9 @@ export function WaitingRoom({ map, room, people, onShuffle, onStart }) {
           const i = seats.indexOf(p.id);
           return html`
             <li key=${p.id} className="seat-person" style=${place(i)} aria-label=${i + 1 + '번째 ' + p.name}>
-              <${Medal} person=${p} size=${Math.round(h * 0.6)} />
+              <${Medal} person=${p} size=${Math.round(h * (people.length > 4 ? 0.5 : 0.6))} />
               <span className="seat-text">
-                <b>${p.name}</b>
+                <b style=${fitSize(p.name, 68, people.length > 4 ? 244 : 640)}>${p.name}</b>
                 <small>${p.num}번 참가자</small>
               </span>
             </li>

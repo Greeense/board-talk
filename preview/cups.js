@@ -3,8 +3,10 @@
 import * as THREE from 'three';
 import { createCupPawn } from '../src/scene/cup.js';
 import { buildBoard } from '../src/scene/board.js';
+import { crowdSize, crowding, slotOffsets } from '../src/scene/scene.js';
+import { addLights } from '../src/scene/light.js';
 import { TURN_RING } from '../src/scene/looks.js';
-import { SAMPLE_PLAYERS, samplePlayers } from '../src/data/players.js';
+import { CUP_COLORS, samplePlayers } from '../src/data/players.js';
 import { DRINKS } from '../src/data/drinks.js';
 import { mountStage, onStageResize, pixelRatio, STAGE_W, STAGE_H } from '../src/stage.js';
 
@@ -13,7 +15,7 @@ const CROWD_CELL = 8;
 const rad = THREE.MathUtils.degToRad;
 const $ = (id) => document.getElementById(id);
 
-const people = samplePlayers(8).map((p, i) => ({ ...p, drink: DRINKS[i].id }));
+const people = samplePlayers(8);
 let chosen = 0;
 let mode = 'row';
 
@@ -31,16 +33,7 @@ const resize = () => {
 resize();
 onStageResize(resize);
 
-// 조명은 게임 장면(scene.js)과 같다
-scene.add(new THREE.HemisphereLight('#FFFFFF', '#7FA36F', 1.6));
-const sun = new THREE.DirectionalLight('#FFFFFF', 2.2);
-sun.position.set(-9, 22, 14);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 70 });
-sun.shadow.bias = -0.0004;
-sun.shadow.normalBias = 0.03;
-scene.add(sun);
+addLights(scene);
 
 const load = (path) => fetch(new URL(path, import.meta.url)).then((r) => r.json());
 const [boardData, map] = await Promise.all([load('../src/data/board.json'), load('../src/data/maps/field.json')]);
@@ -62,24 +55,21 @@ function build(i) {
     scene.remove(pawns[i].root);
     pawns[i].dispose();
   }
-  pawns[i] = { ...createCupPawn(people[i], renderer), jump: pawns[i]?.jump ?? null, nextBlink: Math.random() * 4 };
+  pawns[i] = { ...createCupPawn(people[i], renderer), jumping: pawns[i]?.jumping ?? null };
   scene.add(pawns[i].root);
   place(i);
 }
 
-// 게임의 "한 칸에 8명" 자리와 크기 (scene.js의 slotOffsets, crowdSize와 같은 값)
-const CROWD_SCALE = 0.72;
-function crowdSpot(i) {
-  const s = Math.min(0.51 * CROWD_SCALE * 2.3, 2.2 / 4);
-  const back = i < 4;
-  return [((i % 4) - 1.5) * s + (back ? -s / 4 : s / 4), back ? -0.42 : 0.42];
-}
+// "한 칸에 8명"의 자리와 크기는 게임(scene.js)과 같은 것을 쓴다
+const CROWD_SIZE = crowdSize(8);
+const CROWD_SPOTS = slotOffsets(8);
 function place(i) {
   const root = pawns[i].root;
-  root.scale.setScalar(mode === 'crowd' ? CROWD_SCALE : 1);
+  root.scale.setScalar(mode === 'crowd' ? CROWD_SIZE : 1);
+  pawns[i].fit(mode === 'crowd' ? crowding(CROWD_SIZE) : 0);
   if (mode === 'game') root.position.copy(board.cellTop(i + 1));
   else if (mode === 'crowd') {
-    const [x, z] = crowdSpot(i);
+    const [x, z] = CROWD_SPOTS[i];
     root.position.copy(board.cellTop(CROWD_CELL)).add(new THREE.Vector3(x, 0, z));
   } else root.position.set((i - 3.5) * 1.95, 0, 0);
 }
@@ -120,12 +110,12 @@ function draw() {
   }));
   $('people').replaceChildren(...people.map((p, i) => {
     const b = button('round', p.name, i === chosen, () => { chosen = i; draw(); });
-    b.textContent = p.initial;
+    b.textContent = p.name[0];
     b.style.background = p.color;
     return b;
   }));
-  $('colors').replaceChildren(...SAMPLE_PLAYERS.map((c, k) => {
-    const b = button('round', k + 1 + '번 색', c.color === me.color, () => setColor(c));
+  $('colors').replaceChildren(...CUP_COLORS.map((c) => {
+    const b = button('round', c.name, c.color === me.color, () => setColor(c));
     b.style.background = c.color;
     return b;
   }));
@@ -152,7 +142,7 @@ function setColor({ color, base }) {
 }
 $('jump').addEventListener('click', () => {
   const who = mode === 'one' || mode === 'game' ? [chosen] : people.map((_, i) => i);
-  who.forEach((i, k) => (pawns[i].jump = { t: -k * 0.12 }));
+  who.forEach((i, k) => (pawns[i].jumping = { t: -k * 0.12 }));
 });
 
 people.forEach((_, i) => build(i));
@@ -166,28 +156,12 @@ renderer.setAnimationLoop((time) => {
   const now = timer.getElapsed();
   pawns.forEach((p, i) => {
     p.root.visible = mode !== 'one' || i === chosen; // "하나 크게"는 고른 컵만
-    // 가끔 눈 깜빡
-    const since = now - p.nextBlink;
-    p.blink(since > 0 && since < 0.16 ? Math.sin((since / 0.16) * Math.PI) : 0);
-    if (since > 0.16) p.nextBlink = now + 2 + Math.random() * 4;
-    // 점프: 팔을 들고 뛰었다가, 내려앉을 때 살짝 납작해진다 (게임의 한 칸 점프와 같은 높이)
-    let arms = 0.06 * Math.sin(now * 2 + i);
-    let squash = 0;
-    let y = 0;
-    if (p.jump) {
-      p.jump.t += dt / 0.5;
-      const t = p.jump.t;
-      if (t >= 1.25) p.jump = null;
-      else if (t > 0) {
-        const up = t < 1 ? 4 * t * (1 - t) : 0;
-        y = up * 0.9;
-        arms = up;
-        squash = Math.max(0, 1 - Math.abs(t - 1.03) / 0.2) * 0.16;
-      }
-    }
-    p.hop.position.y = y;
-    p.hop.scale.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5);
-    p.raiseArms(arms);
+    p.blink(now);
+    if (p.jumping) {
+      p.jumping.t += dt / 0.5;
+      p.jump(p.jumping.t);
+      if (p.jumping.t >= 1.25) p.jumping = null;
+    } else p.raiseArms(0.06 * Math.sin(now * 2 + i));
   });
   const sel = pawns[chosen].root;
   ring.position.copy(sel.position).setY(sel.position.y + 0.012);
@@ -209,7 +183,7 @@ if (location.hash.includes('debug')) {
   window.cups = {
     setMode,
     choose: (i) => { chosen = i; draw(); },
-    freezeJump: (t) => pawns.forEach((p) => (p.jump = { t })),
+    freezeJump: (t) => pawns.forEach((p) => (p.jumping = { t })),
     info: () => ({ mode, chosen, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }),
   };
 }
