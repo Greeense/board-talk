@@ -152,6 +152,10 @@
   line-height: 1.3;
   font-weight: 700;
   word-break: keep-all;
+  overflow-wrap: anywhere; /* 띄어쓰기 없이 길게 써도 카드 밖으로 나가지 않게 */
+}
+.card-text.is-long {
+  font-size: 38px;
 }
 .card-image {
   flex: none;

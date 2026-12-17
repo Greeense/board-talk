@@ -3,6 +3,8 @@
 import { html } from '../lib.js';
 import { CARD_IMAGES, KINDS, chipStyle, whoText } from './kinds.js';
 
+const LONG = 28; // 이보다 긴 글은 글씨를 줄여야 글 자리에 다 들어간다 (game.js의 CARD_TEXT_MAX까지)
+
 export function CardFace({ kind, card, people, show = true }) {
   const target = card.target ? people.find((q) => q.num === card.target) : null;
   return html`
@@ -12,7 +14,7 @@ export function CardFace({ kind, card, people, show = true }) {
         html`
           <span className="chip" style=${chipStyle(kind)}>${KINDS[kind].name}카드</span>
           ${target && html`<span className="card-who">${whoText(target)}</span>`}
-          <span className="card-text">${card.text}</span>
+          <span className=${'card-text' + ([...card.text].length > LONG ? ' is-long' : '')}>${card.text}</span>
         `}
       </span>
       <img className="card-image" src=${CARD_IMAGES[kind]} alt="" draggable=${false} />

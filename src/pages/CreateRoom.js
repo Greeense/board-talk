@@ -1,4 +1,4 @@
-// 방 만들기: 제목, 비밀번호, 맵, 참가자(2~8명의 이름·사진·컵), 카드 설정 보기. 시안은 design/CreateRoom.dc.html.
+// 방 만들기: 제목, 비밀번호, 맵, 참가자(2~8명의 이름·사진·컵), 카드 설정(미션카드는 글을 고칠 수 있다). 시안은 design/CreateRoom.dc.html.
 // 적던 것(draft)은 App이 들고 있어서, 홈에 갔다 와도 그대로 있다.
 import { html, useEffect, useState } from '../lib.js';
 import { drawTargets, refitTargets, MIN_PLAYERS, MAX_PLAYERS } from '../game/game.js';
@@ -53,6 +53,7 @@ export function CreateRoom({ draft, setDraft, quality, onCreate, onBack }) {
       missions: refitTargets(d.missions, d.count, n),
       penalties: refitTargets(d.penalties, d.count, n),
     }));
+  const editMission = (id, custom) => setDraft((d) => ({ ...d, missions: d.missions.map((c) => (c.id === id ? { ...c, custom } : c)) }));
   // 색은 서로 겹치지 않게: 다른 자리가 쓰던 색을 고르면 둘이 바꾼다
   const setColor = (i, { color, base }) =>
     setDraft((d) => {
@@ -181,7 +182,14 @@ export function CreateRoom({ draft, setDraft, quality, onCreate, onBack }) {
         }}
         onClose=${() => setCupOf(null)}
       />`}
-      ${cards && html`<${CardSettings} kind=${cards} cards=${cards === 'mission' ? draft.missions : draft.penalties} onClose=${() => setCards(null)} />`}
+      ${cards &&
+      html`<${CardSettings}
+        kind=${cards}
+        cards=${cards === 'mission' ? draft.missions : draft.penalties}
+        people=${people.slice(0, count).map((p, i) => ({ num: i + 1, name: p.name.trim() }))}
+        onEdit=${cards === 'mission' ? editMission : undefined}
+        onClose=${() => setCards(null)}
+      />`}
     </div>
   `;
 }

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
-  drawTargets, refitTargets, beginGame, roomStatus, rollDice, applyCell, dealCards, pickCard, startMission, pauseMission, resumeMission, missionReady, nextTurn, missionLeft,
+  cardText, drawTargets, refitTargets, startGame, beginGame, roomStatus, rollDice, applyCell, dealCards, pickCard, startMission, pauseMission, resumeMission, missionReady, nextTurn, missionLeft,
 } from '../src/game/game.js';
 import { createRoom, loadRooms, saveRoom, deleteRoom, rememberOpen, openRoomId, defaultTitle } from '../src/game/storage.js';
 import { sha256, checkPassword } from '../src/game/password.js';
@@ -68,6 +68,23 @@ test('방 만들기에서 본 지명 번호가 방에서도 그대로다', () =>
   assert.deepEqual(room.missionCards.map((c) => c.target), m.map((c) => c.target));
   assert.deepEqual(room.penaltyCards.map((c) => c.target), p.map((c) => c.target));
   assert.ok(m.every((c) => (c.named ? c.target >= 1 && c.target <= 4 : c.target === null)));
+});
+
+test('고친 미션카드는 그 방에만 들어가고, 비우면 원래 글이 나온다', () => {
+  const store = fakeStore();
+  const draft = drawTargets(missions, 4).map((c) => (c.id === 1 ? { ...c, custom: '  올해 가장 잘 산 물건 ' } : c.id === 2 ? { ...c, custom: '   ' } : c.id === 21 ? { ...c, custom: '올해 고마웠던 일 말하기' } : c));
+  const room = make({ missions: draft });
+  saveRoom(room, store);
+  const saved = loadRooms(store)[0];
+  const text = (r, id) => r.missionCards.find((c) => c.id === id).text;
+  assert.equal(text(saved, 1), '올해 가장 잘 산 물건');
+  assert.equal(text(saved, 2), missions.find((c) => c.id === 2).text);
+  assert.equal(text(saved, 21), '올해 고마웠던 일 말하기');
+  assert.equal(saved.missionCards.find((c) => c.id === 21).target, draft.find((c) => c.id === 21).target, '글을 고쳐도 지명은 그대로');
+  assert.equal(text(saved, 3), missions.find((c) => c.id === 3).text, '안 고친 카드는 그대로');
+  assert.equal(text(startGame(saved), 1), '올해 가장 잘 산 물건', '한 판 더 해도 그대로');
+  assert.equal(text(make(), 1), missions.find((c) => c.id === 1).text, '다른 방은 원래 글');
+  assert.deepEqual(refitTargets(draft, 4, 2).map(cardText), draft.map(cardText), '인원을 바꿔도 고친 글은 그대로');
 });
 
 test('인원을 줄이면 범위를 넘는 지명 번호만 다시 정한다', () => {

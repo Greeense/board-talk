@@ -17,6 +17,10 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 8;
 export const MISSION_SECONDS = 60;
 export const CARD_CHOICES = 3; // 한 번에 펼치는 카드 수
+export const CARD_TEXT_MAX = 40; // 방 만들기에서 고쳐 쓰는 카드 글의 길이
+
+// 카드에 나올 글. 방을 만들 때 고쳐 쓴 글(custom)이 있으면 그 글이고, 비었으면 원래 글(text)이다.
+export const cardText = (card) => card.custom?.trim() || card.text;
 
 const pickNumber = (count, random) => Math.min(count, Math.floor(random() * count) + 1); // 1 ~ count
 
@@ -38,7 +42,7 @@ export function refitTargets(cards, before, after, random = Math.random) {
 
 // 새 게임(방)을 만든다.
 // players: [{ id?, name, photo?, color, base, drink }] (색과 컵 내용물은 규칙에 쓰지 않고 그대로 들고만 있는다)
-// board: [{ type, value? }], missions: [{ id, text, named?, target? }], penalties: [{ id, text, effect, value?, named?, target? }]
+// board: [{ type, value? }], missions: [{ id, text, custom?, named?, target? }], penalties: [{ id, text, effect, value?, named?, target? }]
 // 지명 번호(target)는 방 만들기 화면에서 정해 온 것을 쓰고, 없으면 여기서 정한다. 그 방에서는 바뀌지 않는다.
 export function createGame({
   players,
@@ -69,7 +73,7 @@ export function createGame({
     phase: 'waiting',
     lastRoll: null,
     winnerId: null,
-    missionCards: missions.map((c) => ({ id: c.id, text: c.text, target: target(c) })),
+    missionCards: missions.map((c) => ({ id: c.id, text: cardText(c), target: target(c) })),
     penaltyCards: penalties.map((c) => ({ id: c.id, text: c.text, effect: c.effect, value: c.value ?? 0, target: target(c) })),
     used: { mission: [], penalty: [] }, // 이번 판에 뽑은 카드 id
     missionSeconds,
