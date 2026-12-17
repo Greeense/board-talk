@@ -1,14 +1,16 @@
 // 카드 30장 섞기 → 3장 펼치기 → 고른 카드 뒤집기.
 // 어떤 3장이 나올지는 game.js(dealCards)가 정한다. 여기서는 그 카드를 보여 주기만 한다.
 import { html, useState, useEffect } from '../lib.js';
-import { KINDS, kindVars, chipStyle, whoText } from './kinds.js';
+import { CardFace } from './CardFace.js';
+import { KINDS, kindVars, chipStyle } from './kinds.js';
 
 const DECK = 30; // 화면에 그리는 카드 수. 맨 위 3장이 펼쳐진다.
 const STEPS = 6; // 섞는 동작 횟수
 const STEP_MS = 260;
 export const SHUFFLE_MS = STEP_MS * (STEPS + 1) + 80;
-export const FLIP_MS = 2000; // 뒤집힌 카드를 보여 주는 시간
+export const FLIP_MS = 1100; // 뒤집히는 시간. 카드는 그 뒤에도 미션·벌칙 화면(CardStage)에 계속 남아 있다.
 const SPREAD = 400; // 펼친 카드 사이 간격
+const OPEN_SCALE = 520 / 270; // 뒤집은 카드를 키우는 배율: 폭 270 → 앞면을 그린 크기 520 (cards.css의 .card-face)
 
 // k번째 카드의 자리
 function place(k, slot, step, beat, picked) {
@@ -22,7 +24,7 @@ function place(k, slot, step, beat, picked) {
   }
   if (slot < 0) return { ...at, y: 150, s: 0.7, op: 0, dur: 0.45 };
   if (step === 'flip') {
-    if (slot === picked) return { ...at, x: 0, y: 16, r: 0, s: 1.5, z: 200, dur: 0.45 };
+    if (slot === picked) return { ...at, x: 0, y: 80, r: 0, s: OPEN_SCALE, z: 200, dur: 0.45 };
     return { ...at, x: (slot - 1) * SPREAD, y: 60, r: 0, op: 0, z: 100 + slot, dur: 0.45 };
   }
   return { ...at, x: (slot - 1) * SPREAD, y: 0, r: 0, z: 100 + slot, dur: 0.45 };
@@ -54,7 +56,6 @@ export function CardPicker({ kind, step, cards, picked, left, person, people, on
     const card = cards[slot];
     const open = step === 'flip' && slot === picked;
     const canPick = step === 'pick';
-    const target = card.target ? people.find((q) => q.num === card.target) : null;
     return html`
       <button
         key=${i}
@@ -67,14 +68,7 @@ export function CardPicker({ kind, step, cards, picked, left, person, people, on
       >
         <span className=${'card-inner' + (open ? ' is-flipped' : '')}>
           <span className="card-back">?</span>
-          <span className="card-face">
-            ${open &&
-            html`
-              <span className="chip" style=${chipStyle(kind)}>${k.name}카드</span>
-              ${target && html`<span className="card-who">${whoText(target)}</span>`}
-              <span className="card-text">${card.text}</span>
-            `}
-          </span>
+          <${CardFace} kind=${kind} card=${card} people=${people} show=${open} />
         </span>
         <span className="card-badge" style=${{ opacity: canPick ? 1 : 0 }}>${slot + 1}</span>
       </button>

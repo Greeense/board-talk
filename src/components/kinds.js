@@ -6,6 +6,13 @@ export const KINDS = {
   resting: { name: '쉬는 차례', chipBg: '#EEE3FA', chipFg: '#5B2E9E' },
 };
 
+// 카드 앞면 아래에 들어가는 그림. 미션카드끼리, 벌칙카드끼리 같은 그림을 쓴다.
+// 바꿀 때는 src/images/의 두 파일을 같은 이름으로 덮어쓰면 된다 (PNG, 1200×600).
+export const CARD_IMAGES = {
+  mission: new URL('../images/card-mission.png', import.meta.url).href,
+  penalty: new URL('../images/card-penalty.png', import.meta.url).href,
+};
+
 // 카드 색을 CSS(--kind, --kind-side)로 넘기기
 export const kindVars = (kind) => ({ '--kind': KINDS[kind].color, '--kind-side': KINDS[kind].side });
 export const chipStyle = (kind) => ({ background: KINDS[kind].chipBg, color: KINDS[kind].chipFg });

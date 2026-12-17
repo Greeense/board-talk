@@ -4,7 +4,7 @@
 // 규칙은 game.js가 정하고, 3D 장면(BoardScene)과 주사위(DiceView)는 그 결과를 보여 주기만 한다.
 import { html, useState, useRef, useEffect, wait } from '../lib.js';
 import {
-  rollDice, applyCell, dealCards, pickCard, nextTurn,
+  rollDice, applyCell, dealCards, pickCard, startMission, redrawCard, nextTurn,
   currentPlayer, playerById, goalIndex, deckOf, cardById,
 } from '../game/game.js';
 import { BoardView } from '../components/BoardView.js';
@@ -14,7 +14,8 @@ import { DicePopup } from '../components/DicePopup.js';
 import { CardDrawPopup } from '../components/CardDrawPopup.js';
 import { CardPicker, SHUFFLE_MS, FLIP_MS } from '../components/CardPicker.js';
 import { MissionPopup } from '../components/MissionPopup.js';
-import { EffectPopup, effectNotice, restingNotice } from '../components/EffectPopup.js';
+import { PenaltyPopup } from '../components/PenaltyPopup.js';
+import { EffectPopup, forwardNotice, restingNotice } from '../components/EffectPopup.js';
 import { GoalPopup } from '../components/GoalPopup.js';
 import { AskPopup } from '../components/AskPopup.js';
 import { HomeIcon } from '../components/icons.js';
@@ -23,7 +24,7 @@ import { KINDS, kindVars } from '../components/kinds.js';
 const INTRO_MS = 2000; // 시작할 때 맵 전체를 보여 주는 시간
 const RESULT_MS = 1300; // 나온 숫자 면을 정면으로 돌린 뒤 보여 주는 시간
 const ARRIVE_MS = 600; // 도착한 칸을 보여 주고 다음 일로 넘어가기 전
-const EFFECT_MS = 2000; // 효과 팝업(앞으로·뒤로·쉬기·쉬는 차례)을 보여 주는 시간
+const EFFECT_MS = 2000; // 효과 팝업(앞으로·쉬는 차례)을 보여 주는 시간
 
 const CardIcon = () => html`
   <svg width="56" height="56" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinejoin="round">
@@ -42,6 +43,7 @@ export function Game({ map, start, quality, debug, onSave, onFinish, onExit }) {
   // 카드 창: null | { step: 'draw'(뽑기 팝업) | 'later'(X로 닫아 둠) | 'shuffle' | 'pick' | 'flip', picked }
   const [card, setCard] = useState(null);
   const [notice, setNotice] = useState(null); // 효과 팝업에 보여 줄 글 (EffectPopup.js)
+  const [inPenalty, setInPenalty] = useState(false); // 벌칙 화면이 떠 있는지 (버튼을 누르면 닫고 말을 옮긴다)
   const [restingId, setRestingId] = useState(null); // "쉬는 중"이라고 알려 주는 사람
   const [overview, setOverview] = useState(true);
   const [intro, setIntro] = useState(true);
@@ -75,7 +77,7 @@ export function Game({ map, start, quality, debug, onSave, onFinish, onExit }) {
   const finished = room.phase === 'finished';
   const resumed = start.lastRoll !== null; // 새 판이 아니라 하던 판을 이어서 하는 중인지
   const inMission = room.phase === 'mission';
-  const popupOpen = !!dice || !!notice || inMission || (!!card && card.step !== 'later');
+  const popupOpen = !!dice || !!notice || inMission || inPenalty || (!!card && card.step !== 'later');
 
   // 3D 장면이 준비되면: 맵 전체를 2초쯤 보여 준 뒤 첫 사람 말로 다가간다
   const onReady = (scene) => {
@@ -99,7 +101,7 @@ export function Game({ map, start, quality, debug, onSave, onFinish, onExit }) {
     else if (now.phase === 'cardReady') setCard({ step: 'draw' });
     else if (now.phase === 'cardPicking') setCard({ step: 'pick' });
     else if (now.phase === 'effect') playEffect(now);
-    // 'mission'이면 미션 팝업이 끝나는 시각을 보고 남은 시간부터 저절로 뜬다
+    // 'mission'이면 미션 화면이 저절로 뜬다. 시작한 뒤였으면 끝나는 시각을 보고 남은 시간부터 센다
   };
 
   // "주사위 굴리기" 버튼: 전체보기 중이었으면 차례로 돌아가고, 주사위 창을 연다
@@ -190,30 +192,37 @@ export function Game({ map, start, quality, debug, onSave, onFinish, onExit }) {
     setBusy(false);
   };
 
-  // 효과 보여 주기: 팝업 → (앞으로·뒤로면) 말 이동 → 다음 사람. 행동 벌칙은 "완료"를 기다린다.
-  // 지명 벌칙으로 다른 사람 말이 움직이면 화면이 그 말로 갔다가, 다음 차례인 사람에게 돌아온다.
+  // 효과 보여 주기: 앞으로칸은 팝업을 잠깐 보여 준 뒤 말을 옮기고, 벌칙은 벌칙 화면의 버튼을 기다린다.
   const playEffect = async (next) => {
     const e = next.effect;
     // 규칙에서는 이미 옮겼지만, 순서 목록은 말이 움직일 때 바뀌게 지금 자리를 붙잡아 둔다
     if (e.path) setLive({ [e.playerId]: e.from });
     setRoom(next.phase === 'finished' ? { ...next, phase: 'effect' } : next);
-    setNotice(effectNotice({ effect: e, card: next.drawnCard, doer: personOf(e.playerId), goal: goalIndex(next) }));
-    if (e.kind === 'act') return undefined;
-    sceneRef.current.follow(e.playerId);
+    if (e.path) sceneRef.current.follow(e.playerId);
     setOverview(false);
+    if (e.kind !== 'forward') return setInPenalty(true);
+    setNotice(forwardNotice(e, personOf(e.playerId), goalIndex(next)));
     await pause(EFFECT_MS);
     setNotice(null);
-    if (e.path?.length) {
-      await walk(e.playerId, e.path);
+    return finishEffect(next);
+  };
+
+  // 효과를 보여 준 뒤: (앞으로·뒤로면) 말 이동 → 다음 사람
+  // 지명 벌칙으로 다른 사람 말이 움직이면 화면이 그 말로 갔다가, 다음 차례인 사람에게 돌아온다.
+  const finishEffect = async (next) => {
+    const { playerId, path } = next.effect;
+    if (path?.length) {
+      await walk(playerId, path);
       if (next.phase === 'finished') return finish(next);
       await pause(ARRIVE_MS);
     }
     return endTurn(next);
   };
 
-  const finishAct = () => {
-    setNotice(null);
-    endTurn(roomRef.current);
+  // 벌칙 화면의 버튼 ("말 옮기기" · "확인" · "벌칙 완료")
+  const endPenalty = () => {
+    setInPenalty(false);
+    finishEffect(roomRef.current);
   };
 
   // 카드 뽑기 팝업을 X로 닫았다가, 보드 아래 버튼으로 다시 열기
@@ -226,8 +235,7 @@ export function Game({ map, start, quality, debug, onSave, onFinish, onExit }) {
   };
 
   // 뽑기: 펼칠 3장은 game.js가 정하고 → 30장 섞는 모습 → 3장 펼치기
-  const draw = async () => {
-    const dealt = dealCards(roomRef.current);
+  const spread = async (dealt) => {
     if (forceCardsRef.current) {
       dealt.cardChoices = forceCardsRef.current;
       forceCardsRef.current = null;
@@ -238,9 +246,15 @@ export function Game({ map, start, quality, debug, onSave, onFinish, onExit }) {
     setCard({ step: 'pick' });
   };
 
-  // 한 장 고르기: 카드를 뒤집어 보여 준 뒤 적용한다 (미션 60초는 다 뒤집고 미션 팝업이 뜰 때부터 센다)
+  const draw = () => spread(dealCards(roomRef.current));
+
+  // 미션 화면의 버튼: 시작하기 전에는 다시 뽑을 수 있고, 60초가 다 지나면 "미션 종료"로 닫는다
+  const beginMission = () => setRoom(keep(startMission(roomRef.current)));
+  const redraw = () => spread(redrawCard(roomRef.current));
+
+  // 한 장 고르기: 카드를 뒤집어 보여 준 뒤, 그 카드를 왼쪽에 두는 미션 화면이나 벌칙 화면으로 넘어간다
   const pick = async (index) => {
-    const next = keep(pickCard(roomRef.current, index, Date.now() + FLIP_MS));
+    const next = keep(pickCard(roomRef.current, index));
     setCard({ step: 'flip', picked: index });
     await pause(FLIP_MS);
     setCard(null);
@@ -263,7 +277,7 @@ export function Game({ map, start, quality, debug, onSave, onFinish, onExit }) {
       scene: () => sceneRef.current,
       nextDice: (v) => (forceRef.current = v),
       nextCards: (ids) => (forceCardsRef.current = ids),
-      state: () => ({ dice, card, notice, restingId, busy, overview, intro, goalShown }),
+      state: () => ({ dice, card, notice, inPenalty, restingId, busy, overview, intro, goalShown }),
     };
   }
 
@@ -325,16 +339,25 @@ export function Game({ map, start, quality, debug, onSave, onFinish, onExit }) {
       ${inMission &&
       !intro &&
       html`<${MissionPopup}
-        key=${room.missionEndsAt}
         card=${room.drawnCard}
-        cell=${playerById(room, me.id).position}
-        drawer=${personOf(me.id)}
+        people=${people}
         doer=${personOf(room.doerId)}
         endsAt=${room.missionEndsAt}
         seconds=${room.missionSeconds}
+        onStart=${beginMission}
+        onRedraw=${redraw}
         onEnd=${() => endTurn(roomRef.current)}
       />`}
-      ${notice && html`<${EffectPopup} notice=${notice} onDone=${finishAct} />`}
+      ${inPenalty &&
+      html`<${PenaltyPopup}
+        card=${room.drawnCard}
+        people=${people}
+        doer=${personOf(room.doerId)}
+        effect=${room.effect}
+        goal=${goalIndex(room)}
+        onDone=${endPenalty}
+      />`}
+      ${notice && html`<${EffectPopup} notice=${notice} />`}
       ${leaving &&
       html`<${AskPopup}
         title="홈으로 나갈까요?"

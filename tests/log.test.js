@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { startGame, beginGame, rollDice, applyCell, dealCards, pickCard, nextTurn } from '../src/game/game.js';
+import { startGame, beginGame, rollDice, applyCell, dealCards, pickCard, startMission, redrawCard, nextTurn } from '../src/game/game.js';
 import { createRoom } from '../src/game/storage.js';
 import { addLog, clearLog, describe, dropRoomLog, loadLog, logFileName, logRoom, logText, MAX_LINES } from '../src/game/log.js';
 
@@ -20,7 +20,7 @@ function ready() {
   return beginGame({ ...room, order: room.players.map((p) => p.id), missionCards: fix(room.missionCards), penaltyCards: fix(room.penaltyCards) });
 }
 const place = (room, i, position) => ({ ...room, players: room.players.map((p, k) => (k === i ? { ...p, position } : p)) });
-const choose = (room, id) => pickCard({ ...dealCards(room), cardChoices: [id, id + 1, id + 2] }, 0, 0);
+const choose = (room, id) => pickCard({ ...dealCards(room), cardChoices: [id, id + 1, id + 2] }, 0);
 
 function fakeStore(limit = Infinity) {
   const map = new Map();
@@ -52,9 +52,13 @@ test('주사위 → 미션칸 → 카드 펼침 → 지명 미션 → 다음 차
   assert.deepEqual(describe(b, c), [['칸', '현우 미션칸 도착']]);
   const d = { ...dealCards(c), cardChoices: [30, 1, 2] };
   assert.deepEqual(describe(c, d), [['카드', '미션카드 3장 펼침 (30번, 1번, 2번). 남은 카드 30장']]);
-  const e = pickCard(d, 0, 0);
+  const e = pickCard(d, 0);
   assert.deepEqual(describe(d, e), [['카드', '현우 미션카드 30번 뽑음: 나만 아는 맛집 하나 소개하기 → 2번 참가자 서연']]);
-  assert.deepEqual(describe(e, nextTurn(e, 60000)), [['차례', '서연']]);
+  const again = { ...redrawCard(e), cardChoices: [3, 4, 5] };
+  assert.deepEqual(describe(e, again), [['카드', '현우 다시 뽑기'], ['카드', '미션카드 3장 펼침 (3번, 4번, 5번). 남은 카드 29장']]);
+  const f = startMission(e, 0);
+  assert.deepEqual(describe(e, f), [['미션', '서연 시작 (60초)']]);
+  assert.deepEqual(describe(f, nextTurn(f, 60000)), [['미션', '서연 종료'], ['차례', '서연']]);
 });
 
 test('앞으로칸, 뒤로 벌칙, 쉬기 벌칙과 건너뛰기', () => {
@@ -99,7 +103,8 @@ test('끝까지 아무렇게나 해도 일마다 한 줄 이상 남고, 사진�
       if (room.phase === 'waiting') go(rollDice(room).room);
       else if (room.phase === 'moving') go(applyCell(room));
       else if (room.phase === 'cardReady') go(dealCards(room));
-      else if (room.phase === 'cardPicking') go(pickCard(room, 1, 0));
+      else if (room.phase === 'cardPicking') go(pickCard(room, 1));
+      else if (room.phase === 'mission' && room.missionEndsAt === null) go(Math.random() < 0.3 ? redrawCard(room) : startMission(room, 0));
       else go(nextTurn(room, 1e9));
     }
     const text = logText(store);

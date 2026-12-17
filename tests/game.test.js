@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   createGame, rollDie, rollDice, nextTurn, currentPlayer, goalIndex,
-  applyCell, dealCards, pickCard, missionLeft, playerById, startGame, rankPlayers,
+  applyCell, dealCards, pickCard, startMission, redrawCard, missionLeft, playerById, startGame, rankPlayers,
 } from '../src/game/game.js';
 
 const load = (name) => JSON.parse(readFileSync(new URL('../src/data/' + name, import.meta.url), 'utf8'));
@@ -204,9 +204,14 @@ test('카드는 서로 다른 3장이 펼쳐지고, 한 판 안에서는 뽑은 
   assert.deepEqual(room.used.mission, []);
 });
 
-test('미션: 60초가 지나야 다음 사람으로 넘어간다', () => {
-  const room = pickCard(dealCards(land(game(), 1)), 0, 1000);
+test('미션: "미션 시작"을 눌러야 60초를 세고, 60초가 지나야 다음 사람으로 넘어간다', () => {
+  const drawn = pickCard(dealCards(land(game(), 1)), 0);
+  assert.equal(drawn.phase, 'mission');
+  assert.equal(drawn.missionEndsAt, null);
+  assert.throws(() => nextTurn(drawn), /시작하지 않았어요/);
+  const room = startMission(drawn, 1000);
   assert.equal(room.phase, 'mission');
+  assert.throws(() => startMission(room, 2000), '두 번 시작하면 시간이 늘어난다');
   assert.equal(room.missionEndsAt, 61000);
   assert.equal(missionLeft(room, 1000), 60);
   assert.equal(missionLeft(room, 60001), 1);
@@ -216,6 +221,24 @@ test('미션: 60초가 지나야 다음 사람으로 넘어간다', () => {
   assert.equal(currentPlayer(next).id, 'p2');
   assert.equal(next.drawnCard, null);
   assert.equal(next.missionEndsAt, null);
+});
+
+test('다시 뽑기: 시작하기 전에만 되고, 안 하기로 한 카드는 다시 나오지 않는다', () => {
+  let room = pickCard(dealCards(land(game(), 1)), 0);
+  const seen = [room.drawnCard.id];
+  for (let i = 0; i < 27; i++) {
+    room = redrawCard(room);
+    assert.equal(room.phase, 'cardPicking');
+    assert.equal(room.cardKind, 'mission');
+    assert.deepEqual([room.drawnCard, room.doerId, room.missionEndsAt], [null, null, null]);
+    assert.ok(room.cardChoices.every((id) => !seen.includes(id)), '안 하기로 한 카드가 또 나왔다');
+    room = pickCard(room, 0);
+    seen.push(room.drawnCard.id);
+  }
+  assert.equal(currentPlayer(room).id, 'p1', '다시 뽑아도 차례는 그대로');
+  assert.equal(redrawCard(room).cardChoices.length, 3, '카드가 모자라면 다시 섞는다');
+  assert.throws(() => redrawCard(startMission(room)), '시작한 뒤에는 못 바꾼다');
+  assert.throws(() => redrawCard(drawPenalty(game(), 5)), '벌칙은 다시 뽑을 수 없다');
 });
 
 test('지명 미션은 지명된 번호의 참가자가 한다', () => {
@@ -284,7 +307,8 @@ test('카드까지 넣어 처음부터 끝까지: 언젠가 누가 골에 간다
     while (room.phase !== 'finished' && turns < 2000) {
       room = rollDice(room).room;
       if (room.phase === 'moving') room = applyCell(room);
-      if (room.phase === 'cardReady') room = pickCard(dealCards(room), turns % 3, 0);
+      if (room.phase === 'cardReady') room = pickCard(dealCards(room), turns % 3);
+      if (room.phase === 'mission') room = startMission(room, 0);
       if (room.phase !== 'finished') room = nextTurn(room, 60000);
       turns++;
     }
@@ -366,7 +390,8 @@ test('4명 한 판: 섞고 시작해서 끝까지 가면 골인한 사람만 1�
   for (let i = 0; i < 2000 && room.phase !== 'finished'; i++) {
     room = rollDice(room).room;
     if (room.phase === 'moving') room = applyCell(room);
-    if (room.phase === 'cardReady') room = pickCard(dealCards(room), i % 3, 0);
+    if (room.phase === 'cardReady') room = pickCard(dealCards(room), i % 3);
+    if (room.phase === 'mission') room = startMission(room, 0);
     if (room.phase !== 'finished') room = nextTurn(room, 60000);
   }
   const ranks = rankPlayers(room);

@@ -1,5 +1,5 @@
 {
-  "note": "벌칙카드 30장 (내가 받는 20 + 지명 10). effect: back=뒤로 value칸, rest=value턴 쉬기, act=행동 벌칙(\"완료\"를 눌러 끝냄). named가 true면 지명 카드이고, 지명 번호는 게임을 만들 때 랜덤으로 정한다.",
+  "note": "벌칙카드 30장 (내가 받는 20 + 지명 10). effect: back=뒤로 value칸, rest=value턴 쉬기, act=행동 벌칙(\"벌칙 완료\"를 눌러 끝냄). named가 true면 지명 카드이고, 지명 번호는 게임을 만들 때 랜덤으로 정한다.",
   "cards": [
     {"id": 1, "text": "2칸 뒤로", "effect": "back", "value": 2},
     {"id": 2, "text": "2칸 뒤로", "effect": "back", "value": 2},

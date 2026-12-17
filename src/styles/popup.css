@@ -131,54 +131,100 @@
   font-size: 34px;
   font-weight: 700;
 }
-/* 지명 카드: "2번 참가자(현우)에게" */
-.named {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 12px 38px 12px 14px;
-  border-radius: 999px;
-  background: var(--red-tint);
-  color: var(--red-dark);
-  font-size: 44px;
-  font-weight: 700;
-}
 
 .draw-dialog {
   width: 1040px;
 }
 
-/* 미션 팝업: 주제 문장을 화면 가운데에 가장 크게 */
-.mission-dialog {
-  width: 1500px;
-  gap: 22px;
-  padding: 44px 72px 40px;
+/* 카드를 뽑은 뒤의 화면: 왼쪽에 뽑은 카드, 오른쪽에 하는 사람과 버튼 (CardStage.js. 미션과 벌칙이 같이 쓴다) */
+.card-stage {
+  flex-direction: row;
+  gap: 100px;
+  background: rgba(15, 19, 28, 0.93); /* 글씨 뒤로 보드가 비치지 않게 다른 팝업보다 어둡게 */
+  animation: stage-dim 0.5s ease;
 }
-.mission-talk {
-  margin: 0;
-  font-size: 42px;
-  color: var(--muted);
+@keyframes stage-dim {
+  from {
+    background: rgba(15, 19, 28, 0.72);
+  }
 }
-.mission-topic {
+/* 카드는 뒤집힌 자리(화면 가운데)에서 왼쪽으로 옮겨 오며 조금 커진다. 카드 앞면은 520×728이고 여기서는 600×840 */
+.stage-card {
+  width: 600px;
+  height: 840px;
+  animation: stage-card-in 0.5s ease;
+}
+.stage-card .card-face {
+  transform: scale(calc(600 / 520));
+  transform-origin: 0 0;
+}
+@keyframes stage-card-in {
+  from {
+    transform: translate(460px, 133px) scale(calc(520 / 600));
+  }
+}
+.stage-side {
+  width: 820px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 34px;
+  animation: stage-side-in 0.4s ease 0.2s backwards;
+}
+@keyframes stage-side-in {
+  from {
+    opacity: 0;
+  }
+}
+.stage-who {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  font-size: 84px;
+  line-height: 1.2;
+}
+.stage-title {
   margin: 0;
   font-size: 96px;
   line-height: 1.2;
   font-weight: 700;
-  word-break: keep-all;
-  text-wrap: balance;
+  color: #ffc93c;
 }
+.stage-talk {
+  margin: 0;
+  font-size: 40px;
+  word-break: keep-all;
+}
+.stage-btn {
+  width: 640px;
+  height: 140px;
+  border-radius: 36px;
+  font-size: 60px;
+  font-weight: 700;
+}
+/* 미션 화면의 60초 카운트다운 (MissionPopup.js) */
 .mission-timer {
   position: relative;
-  width: 300px;
-  height: 300px;
+  width: 480px;
+  height: 480px;
 }
 .mission-timer svg {
   display: block;
   width: 100%;
   height: 100%;
 }
+.mission-timer circle {
+  stroke: rgba(255, 255, 255, 0.22);
+}
 .mission-timer circle:last-child {
+  stroke: #8fb4ff;
   transition: stroke-dashoffset 1s linear;
+}
+.mission-timer.is-over circle {
+  stroke: #ffc93c;
+}
+.mission-timer.is-over circle:last-child {
+  stroke: none;
 }
 .mission-left {
   position: absolute;
@@ -189,20 +235,24 @@
   justify-content: center;
 }
 .mission-left b {
-  font-size: 116px;
+  font-size: 200px;
   line-height: 1;
 }
-.mission-left small {
-  font-size: 30px;
-  color: var(--muted);
+.mission-timer.is-over .mission-left b {
+  font-size: 150px;
+  color: #ffc93c;
 }
-.mission-note {
-  margin: 0;
-  font-size: 30px;
-  color: var(--muted);
+.mission-left small {
+  font-size: 44px;
+}
+/* 버튼이 나와도 위쪽이 움직이지 않게 자리를 잡아 둔다 */
+.mission-foot {
+  height: 150px;
+  display: flex;
+  align-items: center;
 }
 
-/* 효과 팝업: 앞으로·뒤로·쉬기는 저절로 닫히고, 행동 벌칙만 "완료"를 누른다 */
+/* 효과 팝업: 앞으로 가기와 쉬는 차례. 저절로 닫힌다 */
 .overlay.is-light {
   background: rgba(15, 19, 28, 0.45);
 }
@@ -218,20 +268,9 @@
   word-break: keep-all;
   text-wrap: balance;
 }
-.effect-title.is-long {
-  font-size: 88px;
-}
 .effect-sub {
   margin: 0;
   font-size: 46px;
-}
-.effect-done {
-  height: 128px;
-  margin-top: 16px;
-  padding: 0 110px;
-  border-radius: 34px;
-  font-size: 54px;
-  font-weight: 700;
 }
 
 /* 묻는 창: 비밀번호, 방 지우기, 게임에서 나가기 */

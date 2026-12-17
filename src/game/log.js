@@ -23,6 +23,10 @@ export function describe(before, room) {
 
   const { phase, effect, drawnCard: card, cardKind, lastRoll } = room;
   const out = [];
+  if (before.phase === 'mission') {
+    if (phase === 'mission') return [['미션', name(room.doerId) + ' 시작 (' + room.missionSeconds + '초)']];
+    out.push(phase === 'cardPicking' ? ['카드', me + ' 다시 뽑기'] : ['미션', name(before.doerId) + ' 종료']);
+  }
   if (phase === 'moving' || (phase === 'finished' && !effect)) out.push(['주사위', me + ' ' + lastRoll.value + ' (' + trip(room, lastRoll) + ')']);
   if (phase === 'cardReady') out.push(['칸', me + ' ' + KIND[cardKind] + '칸 도착']);
   if (phase === 'cardPicking') {

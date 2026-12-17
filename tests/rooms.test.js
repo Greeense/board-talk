@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
-  drawTargets, refitTargets, beginGame, roomStatus, rollDice, applyCell, dealCards, pickCard, nextTurn, missionLeft,
+  drawTargets, refitTargets, beginGame, roomStatus, rollDice, applyCell, dealCards, pickCard, startMission, nextTurn, missionLeft,
 } from '../src/game/game.js';
 import { createRoom, loadRooms, saveRoom, deleteRoom, rememberOpen, openRoomId, defaultTitle } from '../src/game/storage.js';
 import { sha256, checkPassword } from '../src/game/password.js';
@@ -165,7 +165,8 @@ test('어느 순간에 껐다 켜도 이어진다: 매번 저장하고 불러오
         const next = applyCell(room);
         room = next === room ? nextTurn(room) : next;
       } else if (room.phase === 'cardReady') room = dealCards(room);
-      else if (room.phase === 'cardPicking') room = pickCard(room, step % 3, 1000);
+      else if (room.phase === 'cardPicking') room = pickCard(room, step % 3);
+      else if (room.phase === 'mission' && room.missionEndsAt === null) room = startMission(room, 1000);
       else if (room.phase === 'mission') {
         assert.equal(missionLeft(room, 1000 + 20000), 40); // 20초 뒤에 다시 켜면 40초 남아 있다
         room = nextTurn(room, room.missionEndsAt);
