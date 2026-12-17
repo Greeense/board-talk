@@ -1,13 +1,20 @@
 // 게임 기록: 주사위, 이동, 카드, 골인, 오류를 시각과 함께 이 기기에 쌓아 둔다 (localStorage의 board-talk:log).
 // 서버가 없어서 logs/ 폴더에 바로 쓰지는 못한다. 저장된 방 화면의 "게임 기록 받기"로 글 파일(.txt)을 받아 logs/play/에 넣는다.
 // 무슨 일이 있었는지는 방의 앞뒤 상태만 보고 안다(describe). 그래서 game.js와 화면 코드는 기록을 몰라도 된다.
-import { cardById, currentPlayer, deckOf, goalIndex, playerById, rankPlayers } from './game.js';
+import { cardById, currentPlayer, deckOf, goalIndex, missionLeft, missionPaused, missionReady, playerById, rankPlayers } from './game.js';
 
 const LOG = 'board-talk:log';
 export const MAX_LINES = 2000; // 넘으면 오래된 것부터 버린다 (8명이 한 판 하면 많아야 몇백 줄)
 
 const KIND = { mission: '미션', penalty: '벌칙' };
 const cellName = (room, i) => (i === 0 ? '출발' : i === goalIndex(room) ? '골' : i + '번 칸');
+// 미션 시간 버튼 가운데 무엇을 눌렀는지. 남은 초는 멈춰 둔 쪽의 방에서 읽는다
+function timerStep(before, room) {
+  const { missionSeconds: all } = room;
+  if (missionReady(before)) return '시작 (' + all + '초)';
+  if (!missionPaused(room)) return '이어서 (' + missionLeft(before) + '초 남음)';
+  return room.missionPausedMs === all * 1000 ? '초기화 (' + all + '초)' : '멈춤 (' + missionLeft(room) + '초 남음)';
+}
 const trip = (room, { from, to }) => cellName(room, from) + ' → ' + cellName(room, to);
 
 // 방이 before에서 room으로 바뀌는 동안 있었던 일: [[종류, 내용], ...]. 새로 만든 방이면 before가 null.
@@ -24,7 +31,7 @@ export function describe(before, room) {
   const { phase, effect, drawnCard: card, cardKind, lastRoll } = room;
   const out = [];
   if (before.phase === 'mission') {
-    if (phase === 'mission') return [['미션', name(room.doerId) + ' 시작 (' + room.missionSeconds + '초)']];
+    if (phase === 'mission') return [['미션', name(room.doerId) + ' ' + timerStep(before, room)]];
     out.push(phase === 'cardPicking' ? ['카드', me + ' 다시 뽑기'] : ['미션', name(before.doerId) + ' 종료']);
   }
   if (phase === 'moving' || (phase === 'finished' && !effect)) out.push(['주사위', me + ' ' + lastRoll.value + ' (' + trip(room, lastRoll) + ')']);

@@ -9,6 +9,7 @@
 //   waiting ─rollDice→ moving ─applyCell→ 미션·벌칙칸: cardReady ─dealCards→ cardPicking ─pickCard→ mission 또는 effect
 //                                         앞으로칸: effect · 골: finished
 //   mission: startMission(60초 세기 시작) 또는 redrawCard(cardPicking으로 돌아가 다시 고르기)
+//            시작한 뒤에는 pauseMission(멈춤) · resumeMission(이어서 세기) · resetMission(처음 시간으로)
 //   mission·effect ─nextTurn→ waiting (다음 사람)
 
 export const DICE_SIDES = 6;
@@ -64,7 +65,7 @@ export function createGame({
     order: list.map((p) => p.id), // 진행 순서. 처음에는 참가자 번호 순서이고 startGame이 섞는다
     turnIndex: 0,
     // waiting: 주사위를 기다림 · moving: 굴려서 이동함 · cardReady: 카드 뽑기를 기다림 · cardPicking: 3장 중 고르는 중
-    // mission: 미션카드를 뽑음 (missionEndsAt이 비어 있으면 아직 시작 전) · effect: 앞으로·뒤로·쉬기·행동 벌칙을 보여 주는 중 · finished: 누가 골인해서 끝남
+    // mission: 미션카드를 뽑음 (missionEndsAt과 missionPausedMs가 둘 다 비어 있으면 아직 시작 전) · effect: 앞으로·뒤로·쉬기·행동 벌칙을 보여 주는 중 · finished: 누가 골인해서 끝남
     phase: 'waiting',
     lastRoll: null,
     winnerId: null,
@@ -84,7 +85,8 @@ const noCard = {
   cardChoices: [], // 펼친 3장의 id
   drawnCard: null, // 고른 카드
   doerId: null, // 그 카드를 할 사람 (지명 카드면 지명된 사람)
-  missionEndsAt: null, // 미션이 끝나는 시각. "미션 시작"을 누르기 전에는 null (새로고침해도 처음부터 다시 세지 않게 시각으로 둔다)
+  missionEndsAt: null, // 미션이 끝나는 시각. 세는 중이 아니면 null (새로고침해도 처음부터 다시 세지 않게 시각으로 둔다)
+  missionPausedMs: null, // 멈춰 두었을 때 남은 시간(1000분의 1초). 멈춘 동안에는 missionEndsAt이 null이다
   effect: null, // { kind: 'forward' | 'back' | 'rest' | 'act', playerId, value, from?, to?, path? }
 };
 
@@ -224,7 +226,7 @@ export function pickCard(room, index) {
     drawnCard: card,
     doerId: doer.id,
   };
-  if (kind === 'mission') return { ...base, phase: 'mission', missionEndsAt: null };
+  if (kind === 'mission') return { ...base, phase: 'mission', missionEndsAt: null, missionPausedMs: null };
   if (card.effect === 'back') return moveBy(base, doer.id, -card.value, 'back');
   if (card.effect === 'rest') {
     return {
@@ -237,7 +239,10 @@ export function pickCard(room, index) {
   return { ...base, phase: 'effect', effect: { kind: 'act', playerId: doer.id, value: 0 } };
 }
 
-const missionReady = (room) => room.phase === 'mission' && room.missionEndsAt === null;
+const inMission = (room) => room.phase === 'mission';
+// 시간을 멈춰 둔 상태인지. (이 기능이 생기기 전에 저장한 방에는 missionPausedMs가 아예 없다)
+export const missionPaused = (room) => inMission(room) && (room.missionPausedMs ?? null) !== null;
+export const missionReady = (room) => inMission(room) && room.missionEndsAt === null && !missionPaused(room); // 시작 전
 
 // "미션 시작": now부터 60초 뒤를 끝나는 시각으로 적는다
 export function startMission(room, now = Date.now()) {
@@ -252,8 +257,31 @@ export function redrawCard(room, random = Math.random) {
   return dealCards({ ...room, ...noCard, phase: 'cardReady', cardKind: room.cardKind }, random);
 }
 
-// 미션이 몇 초 남았는지 (0이면 끝). 시작한 뒤에만 쓴다.
-export const missionLeft = (room, now = Date.now()) => Math.max(0, Math.ceil((room.missionEndsAt - now) / 1000));
+// 멈춤: 남은 시간을 적어 둔다. 누르는 사이에 시간이 다 됐으면 멈출 것이 없으니 그대로 돌려준다.
+export function pauseMission(room, now = Date.now()) {
+  if (!inMission(room) || room.missionEndsAt === null) throw new Error('시간을 세는 중이 아니에요 (' + room.phase + ')');
+  if (now >= room.missionEndsAt) return room;
+  return { ...room, missionEndsAt: null, missionPausedMs: room.missionEndsAt - now };
+}
+
+// 다시: 멈춘 때 남아 있던 시간부터 이어서 센다
+export function resumeMission(room, now = Date.now()) {
+  if (!missionPaused(room)) throw new Error('멈춰 둔 미션이 아니에요 (' + room.phase + ')');
+  return { ...room, missionEndsAt: now + room.missionPausedMs, missionPausedMs: null };
+}
+
+// 초기화: 처음 시간으로 되돌려 멈춰 둔다. 세는 중, 멈춘 때, 시간이 다 된 뒤 모두 할 수 있다.
+// 이미 시작한 미션이라서 "다시 뽑기"는 할 수 없다.
+export function resetMission(room) {
+  if (!inMission(room) || missionReady(room)) throw new Error('미션을 아직 시작하지 않았어요');
+  return { ...room, missionEndsAt: null, missionPausedMs: room.missionSeconds * 1000 };
+}
+
+// 미션이 몇 초 남았는지 (0이면 끝). 시작하기 전이면 처음 시간 그대로다.
+export function missionLeft(room, now = Date.now()) {
+  if (missionReady(room)) return room.missionSeconds;
+  return Math.max(0, Math.ceil((room.missionPausedMs ?? room.missionEndsAt - now) / 1000));
+}
 
 // 다음 사람 차례로 넘긴다. 쉬는 사람(skipTurns > 0)은 1턴 줄이고 건너뛰고, 누구를 건너뛰었는지 skipped에 적는다.
 // 카드를 아직 안 뽑았거나, 미션을 시작하지 않았거나, 미션 시간이 남았으면 넘길 수 없다.
@@ -262,7 +290,7 @@ export function nextTurn(room, now = Date.now()) {
   if (room.phase === 'waiting') throw new Error('아직 주사위를 굴리지 않았어요');
   if (room.phase === 'cardReady' || room.phase === 'cardPicking') throw new Error('카드를 먼저 뽑아야 해요');
   if (missionReady(room)) throw new Error('미션을 아직 시작하지 않았어요');
-  if (room.phase === 'mission' && now < room.missionEndsAt) throw new Error('미션 시간이 아직 남았어요');
+  if (inMission(room) && missionLeft(room, now) > 0) throw new Error('미션 시간이 아직 남았어요');
   const n = room.order.length;
   const players = room.players.map((p) => ({ ...p }));
   const byId = (id) => players.find((p) => p.id === id);

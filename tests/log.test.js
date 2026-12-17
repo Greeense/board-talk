@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { startGame, beginGame, rollDice, applyCell, dealCards, pickCard, startMission, redrawCard, nextTurn } from '../src/game/game.js';
+import { startGame, beginGame, rollDice, applyCell, dealCards, pickCard, startMission, pauseMission, resumeMission, resetMission, missionReady, missionPaused, redrawCard, nextTurn } from '../src/game/game.js';
 import { createRoom } from '../src/game/storage.js';
 import { addLog, clearLog, describe, dropRoomLog, loadLog, logFileName, logRoom, logText, MAX_LINES } from '../src/game/log.js';
 
@@ -58,6 +58,11 @@ test('주사위 → 미션칸 → 카드 펼침 → 지명 미션 → 다음 차
   assert.deepEqual(describe(e, again), [['카드', '현우 다시 뽑기'], ['카드', '미션카드 3장 펼침 (3번, 4번, 5번). 남은 카드 29장']]);
   const f = startMission(e, 0);
   assert.deepEqual(describe(e, f), [['미션', '서연 시작 (60초)']]);
+  const g = pauseMission(f, 17500);
+  assert.deepEqual(describe(f, g), [['미션', '서연 멈춤 (43초 남음)']]);
+  assert.deepEqual(describe(g, resumeMission(g, 99000)), [['미션', '서연 이어서 (43초 남음)']]);
+  assert.deepEqual(describe(f, resetMission(f)), [['미션', '서연 초기화 (60초)']]);
+  assert.deepEqual(describe(g, resetMission(g)), [['미션', '서연 초기화 (60초)']]);
   assert.deepEqual(describe(f, nextTurn(f, 60000)), [['미션', '서연 종료'], ['차례', '서연']]);
 });
 
@@ -104,7 +109,9 @@ test('끝까지 아무렇게나 해도 일마다 한 줄 이상 남고, 사진�
       else if (room.phase === 'moving') go(applyCell(room));
       else if (room.phase === 'cardReady') go(dealCards(room));
       else if (room.phase === 'cardPicking') go(pickCard(room, 1));
-      else if (room.phase === 'mission' && room.missionEndsAt === null) go(Math.random() < 0.3 ? redrawCard(room) : startMission(room, 0));
+      else if (missionReady(room)) go(Math.random() < 0.3 ? redrawCard(room) : startMission(room, 0));
+      else if (missionPaused(room)) go(resumeMission(room, 0));
+      else if (room.phase === 'mission' && Math.random() < 0.4) go(Math.random() < 0.5 ? resetMission(room) : pauseMission(room, 9000));
       else go(nextTurn(room, 1e9));
     }
     const text = logText(store);

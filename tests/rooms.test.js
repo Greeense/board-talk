@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
-  drawTargets, refitTargets, beginGame, roomStatus, rollDice, applyCell, dealCards, pickCard, startMission, nextTurn, missionLeft,
+  drawTargets, refitTargets, beginGame, roomStatus, rollDice, applyCell, dealCards, pickCard, startMission, pauseMission, resumeMission, missionReady, nextTurn, missionLeft,
 } from '../src/game/game.js';
 import { createRoom, loadRooms, saveRoom, deleteRoom, rememberOpen, openRoomId, defaultTitle } from '../src/game/storage.js';
 import { sha256, checkPassword } from '../src/game/password.js';
@@ -166,9 +166,13 @@ test('어느 순간에 껐다 켜도 이어진다: 매번 저장하고 불러오
         room = next === room ? nextTurn(room) : next;
       } else if (room.phase === 'cardReady') room = dealCards(room);
       else if (room.phase === 'cardPicking') room = pickCard(room, step % 3);
-      else if (room.phase === 'mission' && room.missionEndsAt === null) room = startMission(room, 1000);
+      else if (missionReady(room)) room = startMission(room, 1000);
       else if (room.phase === 'mission') {
         assert.equal(missionLeft(room, 1000 + 20000), 40); // 20초 뒤에 다시 켜면 40초 남아 있다
+        const stop = reload(pauseMission(room, 21000)); // 멈춘 채 껐다 켜면 40초에 멈춰 있다
+        assert.equal(missionLeft(stop, 9e9), 40);
+        room = reload(resumeMission(stop, 500000));
+        assert.equal(missionLeft(room, 510000), 30);
         room = nextTurn(room, room.missionEndsAt);
       } else room = nextTurn(room);
       room = reload(room);

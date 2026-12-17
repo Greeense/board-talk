@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   createGame, rollDie, rollDice, nextTurn, currentPlayer, goalIndex,
-  applyCell, dealCards, pickCard, startMission, redrawCard, missionLeft, playerById, startGame, rankPlayers,
+  applyCell, dealCards, pickCard, startMission, pauseMission, resumeMission, resetMission, missionPaused, missionReady, redrawCard, missionLeft, playerById, startGame, rankPlayers,
 } from '../src/game/game.js';
 
 const load = (name) => JSON.parse(readFileSync(new URL('../src/data/' + name, import.meta.url), 'utf8'));
@@ -221,6 +221,57 @@ test('미션: "미션 시작"을 눌러야 60초를 세고, 60초가 지나야 �
   assert.equal(currentPlayer(next).id, 'p2');
   assert.equal(next.drawnCard, null);
   assert.equal(next.missionEndsAt, null);
+});
+
+test('멈춤과 다시: 멈춘 동안에는 시간이 흐르지 않고, 남은 시간부터 이어서 센다', () => {
+  const ready = pickCard(dealCards(land(game(), 1)), 0);
+  assert.throws(() => pauseMission(ready), '시작하기 전에는 멈출 것이 없다');
+  assert.throws(() => resumeMission(ready));
+  const run = startMission(ready, 1000);
+  assert.throws(() => resumeMission(run), '세는 중에는 이어서 셀 것이 없다');
+  const stop = pauseMission(run, 18500); // 17.5초 지남
+  assert.equal(missionPaused(stop), true);
+  assert.equal(missionReady(stop), false);
+  assert.equal(missionLeft(stop, 18500), 43);
+  assert.equal(missionLeft(stop, 9e9), 43, '아무리 기다려도 그대로');
+  assert.throws(() => nextTurn(stop, 9e9), /아직 남았어요/);
+  assert.throws(() => startMission(stop), '시작을 다시 누를 수는 없다');
+  assert.throws(() => redrawCard(stop), '멈춰도 카드는 못 바꾼다');
+  assert.throws(() => pauseMission(stop));
+  const again = resumeMission(stop, 100000);
+  assert.equal(missionPaused(again), false);
+  assert.equal(again.missionEndsAt, 142500);
+  assert.throws(() => nextTurn(again, 142499));
+  const next = nextTurn(again, 142500);
+  assert.equal(currentPlayer(next).id, 'p2');
+  assert.deepEqual([next.missionEndsAt, next.missionPausedMs], [null, null]);
+  assert.equal(pauseMission(run, 61000), run, '시간이 다 된 뒤에 눌린 멈춤은 아무 일도 하지 않는다');
+});
+
+test('초기화: 처음 시간으로 돌아가 멈춰 있고, 다시를 눌러야 센다', () => {
+  const ready = pickCard(dealCards(land(game(), 1)), 0);
+  assert.throws(() => resetMission(ready), /시작하지 않았어요/);
+  const run = startMission(ready, 1000);
+  // 세는 중, 멈춘 때, 시간이 다 된 뒤 모두 된다
+  for (const room of [run, pauseMission(run, 30000)]) {
+    const reset = resetMission(room);
+    assert.equal(missionPaused(reset), true);
+    assert.equal(missionLeft(reset, 9e9), 60);
+    assert.throws(() => redrawCard(reset), '이미 시작한 미션은 카드를 못 바꾼다');
+    assert.throws(() => nextTurn(reset, 9e9));
+    assert.equal(resumeMission(reset, 5000).missionEndsAt, 65000);
+    assert.equal(reset.drawnCard, ready.drawnCard, '카드는 그대로');
+  }
+});
+
+test('예전에 저장한 방에는 멈춘 시간 칸이 없어도 이어진다', () => {
+  const { missionPausedMs, ...old } = pickCard(dealCards(land(game(), 1)), 0);
+  assert.equal(missionPausedMs, null);
+  assert.equal(missionReady(old), true);
+  const run = startMission(old, 1000);
+  assert.equal(missionLeft(run, 21000), 40);
+  assert.equal(missionLeft(pauseMission(run, 21000)), 40);
+  assert.equal(currentPlayer(nextTurn(run, 61000)).id, 'p2');
 });
 
 test('다시 뽑기: 시작하기 전에만 되고, 안 하기로 한 카드는 다시 나오지 않는다', () => {

@@ -14,6 +14,10 @@ export const LockIcon = ({ size }) => html`<${Icon} size=${size}><rect x="5" y="
 export const TrashIcon = ({ size }) => html`<${Icon} size=${size}><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"></path><//>`;
 export const CameraIcon = ({ size }) => html`<${Icon} size=${size}><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle><//>`;
 export const DownloadIcon = ({ size }) => html`<${Icon} size=${size}><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"></path><//>`;
+// 미션 시간 버튼 (영상 재생기 모양)
+export const PlayIcon = ({ size }) => html`<${Icon} size=${size} fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"></path><//>`;
+export const PauseIcon = ({ size }) => html`<${Icon} size=${size} fill="currentColor"><path d="M7.5 6v12h1.5v-12zM15 6v12h1.5v-12z"></path><//>`;
+export const ResetIcon = ({ size }) => html`<${Icon} size=${size} width=${2.4}><path d="M5.2 4.2v5h5M5.6 8.8a7.4 7.4 0 1 1-.9 4.4"></path><//>`;
 export const HomeIcon = ({ size }) => html`<${Icon} size=${size}><path d="M4 11l8-7 8 7M6.5 9.5V20h11V9.5"></path><//>`;
 
 // 창 오른쪽 위 X

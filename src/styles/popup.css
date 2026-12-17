@@ -245,11 +245,29 @@
 .mission-left small {
   font-size: 44px;
 }
-/* 버튼이 나와도 위쪽이 움직이지 않게 자리를 잡아 둔다 */
+/* 멈춰 둔 동안: 멀리서도 멈춘 줄 알게 고리와 글씨 색을 바꾼다 */
+.mission-timer.is-paused circle:last-child {
+  stroke: #aeb6c4;
+}
+.mission-timer.is-paused .mission-left small {
+  color: #ffc93c;
+  font-weight: 700;
+}
+/* 시간 버튼 줄. 버튼이 바뀌어도 위쪽이 움직이지 않게 높이를 잡아 둔다 */
 .mission-foot {
   height: 150px;
   display: flex;
   align-items: center;
+  gap: 44px;
+}
+.mission-foot .stage-btn {
+  width: 560px;
+}
+.round-btn {
+  width: 140px;
+  height: 140px;
+  padding: 0;
+  border-radius: 50%;
 }
 
 /* 효과 팝업: 앞으로 가기와 쉬는 차례. 저절로 닫힌다 */

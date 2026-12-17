@@ -4,7 +4,7 @@
 // 규칙은 game.js가 정하고, 3D 장면(BoardScene)과 주사위(DiceView)는 그 결과를 보여 주기만 한다.
 import { html, useState, useRef, useEffect, wait } from '../lib.js';
 import {
-  rollDice, applyCell, dealCards, pickCard, startMission, redrawCard, nextTurn,
+  rollDice, applyCell, dealCards, pickCard, startMission, pauseMission, resumeMission, resetMission, redrawCard, nextTurn,
   currentPlayer, playerById, goalIndex, deckOf, cardById,
 } from '../game/game.js';
 import { BoardView } from '../components/BoardView.js';
@@ -101,7 +101,7 @@ export function Game({ map, start, quality, debug, onSave, onFinish, onExit }) {
     else if (now.phase === 'cardReady') setCard({ step: 'draw' });
     else if (now.phase === 'cardPicking') setCard({ step: 'pick' });
     else if (now.phase === 'effect') playEffect(now);
-    // 'mission'이면 미션 화면이 저절로 뜬다. 시작한 뒤였으면 끝나는 시각을 보고 남은 시간부터 센다
+    // 'mission'이면 미션 화면이 저절로 뜬다. 세는 중이었으면 남은 시간부터 세고, 멈춰 두었으면 멈춘 그대로다
   };
 
   // "주사위 굴리기" 버튼: 전체보기 중이었으면 차례로 돌아가고, 주사위 창을 연다
@@ -249,7 +249,11 @@ export function Game({ map, start, quality, debug, onSave, onFinish, onExit }) {
   const draw = () => spread(dealCards(roomRef.current));
 
   // 미션 화면의 버튼: 시작하기 전에는 다시 뽑을 수 있고, 60초가 다 지나면 "미션 종료"로 닫는다
-  const beginMission = () => setRoom(keep(startMission(roomRef.current)));
+  // 시간 버튼(시작, 멈춤, 다시, 초기화)은 game.js의 함수 하나씩이다. 바뀐 것이 없으면 저장하지 않는다.
+  const timer = (step) => () => {
+    const next = step(roomRef.current);
+    if (next !== roomRef.current) setRoom(keep(next));
+  };
   const redraw = () => spread(redrawCard(roomRef.current));
 
   // 한 장 고르기: 카드를 뒤집어 보여 준 뒤, 그 카드를 왼쪽에 두는 미션 화면이나 벌칙 화면으로 넘어간다
@@ -339,12 +343,13 @@ export function Game({ map, start, quality, debug, onSave, onFinish, onExit }) {
       ${inMission &&
       !intro &&
       html`<${MissionPopup}
-        card=${room.drawnCard}
+        room=${room}
         people=${people}
         doer=${personOf(room.doerId)}
-        endsAt=${room.missionEndsAt}
-        seconds=${room.missionSeconds}
-        onStart=${beginMission}
+        onStart=${timer((r) => startMission(r))}
+        onPause=${timer((r) => pauseMission(r))}
+        onResume=${timer((r) => resumeMission(r))}
+        onReset=${timer((r) => resetMission(r))}
         onRedraw=${redraw}
         onEnd=${() => endTurn(roomRef.current)}
       />`}
